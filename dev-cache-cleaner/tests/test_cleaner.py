@@ -189,6 +189,17 @@ class TestDevAgentCleaner(unittest.TestCase):
         self.assertEqual(argv[-1], str(evil.resolve()))
         self.assertFalse(any(str(evil) in a for a in argv[:-1]), "path was interpolated into the script")
 
+    def test_trash_command_coerces_posix_path_to_alias(self):
+        # Finder's delete command needs an alias; a bare POSIX file value fails with -1728.
+        import scripts.cleaner as cleaner
+        target = self.tmp_path / "build"
+        target.mkdir()
+        with patch("scripts.cleaner.subprocess.run") as run:
+            run.return_value.returncode = 0
+            cleaner.move_to_trash(target)
+        script = run.call_args[0][0][4]
+        self.assertIn("(POSIX file (item 1 of argv) as alias)", script)
+
     def test_tmp_artifacts_found_regardless_of_age(self):
         fake_tmp = self.tmp_path / "tmp"
         (fake_tmp / "xcode-run" / "Test.xcresult").mkdir(parents=True)

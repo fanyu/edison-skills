@@ -379,7 +379,7 @@ def move_to_trash(path: Path) -> bool:
     res = subprocess.run(
         ["osascript",
          "-e", "on run argv",
-         "-e", "tell application \"Finder\" to delete posix file (item 1 of argv)",
+         "-e", "tell application \"Finder\" to delete (POSIX file (item 1 of argv) as alias)",
          "-e", "end run",
          str(path.resolve())],
         capture_output=True, text=True)

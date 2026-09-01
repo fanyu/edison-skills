@@ -8,6 +8,8 @@
   previously reported as unprotected because they are symlinks into `/private`.
 - Trash deletion passes the path as an `osascript` argument instead of interpolating it into the
   AppleScript source, so a filename containing a quote can no longer execute as script.
+- Finder Trash deletion now coerces the POSIX path argument to an alias, fixing failures when
+  moving scan results to the Trash.
 - Protected roots now protect their whole subtree. `/private/var/db`, `~/Library/Safari` and the
   like previously reported as unprotected, so an explicit `--path` into a protected root could
   walk in and queue name-matched directories. Sanctioned exceptions are enumerated: the
