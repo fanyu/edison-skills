@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 220" width="1100" height="220" role="img" aria-label="dev-cache-cleaner four-stage safety pipeline">
+  <defs>
+    <linearGradient id="pbg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#111827"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 1 L 8 5 L 0 9 z" fill="#475569"/>
+    </marker>
+  </defs>
+
+  <rect width="1100" height="220" rx="16" fill="url(#pbg)"/>
+  <rect x="1" y="1" width="1098" height="218" rx="15" fill="none" stroke="#334155" stroke-width="1.2"/>
+
+  <text x="32" y="38" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif" font-size="18" font-weight="800" fill="#f8fafc">Four-Stage Safety Architecture</text>
+  <text x="328" y="38" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="12.5" fill="#94a3b8">No agent or user can jump straight from discovery to deletion</text>
+
+  <!-- Stage 1 -->
+  <g transform="translate(32, 60)">
+    <rect width="232" height="132" rx="12" fill="#131f34" stroke="#38bdf8" stroke-opacity="0.55"/>
+    <rect x="14" y="14" width="66" height="20" rx="10" fill="#0c2d48"/><text x="47" y="28" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="10.5" font-weight="700" fill="#7dd3fc">1. SCAN</text>
+    <text x="14" y="56" font-family="-apple-system, sans-serif" font-size="14" font-weight="700" fill="#f8fafc">Read-Only Discovery</text>
+    <text x="14" y="77" font-family="-apple-system, sans-serif" font-size="11.5" fill="#94a3b8">• C getattrlistbulk + libproc</text>
+    <text x="14" y="95" font-family="-apple-system, sans-serif" font-size="11.5" fill="#94a3b8">• Strict --read-only zero-write</text>
+    <text x="14" y="113" font-family="-apple-system, sans-serif" font-size="11.5" fill="#34d399">• Reports Kept AI Memory</text>
+  </g>
+
+  <line x1="264" y1="126" x2="296" y2="126" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Stage 2 -->
+  <g transform="translate(300, 60)">
+    <rect width="232" height="132" rx="12" fill="#131f34" stroke="#a78bfa" stroke-opacity="0.55"/>
+    <rect x="14" y="14" width="84" height="20" rx="10" fill="#27203a"/><text x="56" y="28" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="10.5" font-weight="700" fill="#c4b5fd">2. PREPARE</text>
+    <text x="14" y="56" font-family="-apple-system, sans-serif" font-size="14" font-weight="700" fill="#f8fafc">SHA-256 Signed Batch</text>
+    <text x="14" y="77" font-family="-apple-system, sans-serif" font-size="11.5" fill="#94a3b8">• --ids safe / --exclude-category</text>
+    <text x="14" y="95" font-family="-apple-system, sans-serif" font-size="11.5" fill="#94a3b8">• Hashes path, risk, cat, handler</text>
+    <text x="14" y="113" font-family="-apple-system, sans-serif" font-size="11.5" fill="#c4b5fd">• Tampered JSON rejected</text>
+  </g>
+
+  <line x1="532" y1="126" x2="564" y2="126" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Stage 3 -->
+  <g transform="translate(568, 60)">
+    <rect width="232" height="132" rx="12" fill="#131f34" stroke="#f59e0b" stroke-opacity="0.55"/>
+    <rect x="14" y="14" width="102" height="20" rx="10" fill="#422006"/><text x="65" y="28" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="10.5" font-weight="700" fill="#fbbf24">3. RE-VALIDATE</text>
+    <text x="14" y="56" font-family="-apple-system, sans-serif" font-size="14" font-weight="700" fill="#f8fafc">Execute-Time Guards</text>
+    <text x="14" y="77" font-family="-apple-system, sans-serif" font-size="11.5" fill="#94a3b8">• Abort mid-build / open FDs</text>
+    <text x="14" y="95" font-family="-apple-system, sans-serif" font-size="11.5" fill="#94a3b8">• Ancestor symlink &amp; git check</text>
+    <text x="14" y="113" font-family="-apple-system, sans-serif" font-size="11.5" fill="#fbbf24">• Hard CAS + AI Memory lock</text>
+  </g>
+
+  <line x1="800" y1="126" x2="832" y2="126" stroke="#475569" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Stage 4 -->
+  <g transform="translate(836, 60)">
+    <rect width="232" height="132" rx="12" fill="#131f34" stroke="#34d399" stroke-opacity="0.55"/>
+    <rect x="14" y="14" width="84" height="20" rx="10" fill="#064e3b"/><text x="56" y="28" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="10.5" font-weight="700" fill="#34d399">4. EXECUTE</text>
+    <text x="14" y="56" font-family="-apple-system, sans-serif" font-size="14" font-weight="700" fill="#f8fafc">Reversible by Default</text>
+    <text x="14" y="77" font-family="-apple-system, sans-serif" font-size="11.5" fill="#94a3b8">• Batched Finder Trash (argv)</text>
+    <text x="14" y="95" font-family="-apple-system, sans-serif" font-size="11.5" fill="#94a3b8">• --permanent = Safe only</text>
+    <text x="14" y="113" font-family="-apple-system, sans-serif" font-size="11.5" fill="#34d399">• Re-check real free space</text>
+  </g>
+</svg>

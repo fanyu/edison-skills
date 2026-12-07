@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 440" width="1200" height="440" role="img" aria-label="dev-cache-cleaner hero banner">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b1020"/>
+      <stop offset="55%" stop-color="#11182c"/>
+      <stop offset="100%" stop-color="#0d1b2a"/>
+    </linearGradient>
+    <radialGradient id="glow1" cx="18%" cy="22%" r="48%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.22"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow2" cx="85%" cy="80%" r="46%">
+      <stop offset="0%" stop-color="#34d399" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#34d399" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="50%" stop-color="#60a5fa"/>
+      <stop offset="100%" stop-color="#34d399"/>
+    </linearGradient>
+    <linearGradient id="termBg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="100%" stop-color="#090d16"/>
+    </linearGradient>
+    <filter id="shadow" x="-10%" y="-10%" width="120%" height="125%">
+      <feDropShadow dx="0" dy="14" stdDeviation="18" flood-color="#000000" flood-opacity="0.45"/>
+    </filter>
+  </defs>
+
+  <!-- Outer card -->
+  <rect width="1200" height="440" rx="20" fill="url(#bg)"/>
+  <rect width="1200" height="440" rx="20" fill="url(#glow1)"/>
+  <rect width="1200" height="440" rx="20" fill="url(#glow2)"/>
+  <rect x="1" y="1" width="1198" height="438" rx="19" fill="none" stroke="#334155" stroke-opacity="0.65" stroke-width="1.5"/>
+
+  <!-- Subtle dot grid -->
+  <g fill="#475569" fill-opacity="0.18">
+    <circle cx="48" cy="48" r="1.5"/><circle cx="88" cy="48" r="1.5"/><circle cx="128" cy="48" r="1.5"/>
+    <circle cx="48" cy="88" r="1.5"/><circle cx="88" cy="88" r="1.5"/><circle cx="128" cy="88" r="1.5"/>
+    <circle cx="48" cy="392" r="1.5"/><circle cx="88" cy="392" r="1.5"/><circle cx="128" cy="392" r="1.5"/>
+  </g>
+
+  <!-- Left column: Title, tagline, stat cards -->
+  <g transform="translate(56, 54)">
+    <!-- Eyebrow badge -->
+    <rect x="0" y="0" width="312" height="28" rx="14" fill="#1e293b" stroke="#38bdf8" stroke-opacity="0.45"/>
+    <circle cx="16" cy="14" r="4.5" fill="#34d399"/>
+    <text x="30" y="18.5" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif" font-size="12" font-weight="600" fill="#cbd5e1" letter-spacing="0.4">macOS AGENT SKILL + STANDALONE CLI</text>
+
+    <!-- Title -->
+    <text x="0" y="84" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif" font-size="48" font-weight="800" fill="#f8fafc" letter-spacing="-1">dev-cache-cleaner</text>
+    <rect x="0" y="98" width="132" height="4" rx="2" fill="url(#accent)"/>
+
+    <!-- Subtitle -->
+    <text x="0" y="136" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif" font-size="17" fill="#cbd5e1">Reclaim tens of GB from Xcode, toolchains, and AI agents</text>
+    <text x="0" y="161" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif" font-size="17" fill="#94a3b8">at APFS kernel speed — without touching source or AI memory.</text>
+
+    <!-- 3 Metric Cards -->
+    <g transform="translate(0, 196)">
+      <rect x="0" y="0" width="154" height="76" rx="12" fill="#131c31" stroke="#334155"/>
+      <text x="16" y="34" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif" font-size="26" font-weight="800" fill="#38bdf8">1.4 s</text>
+      <text x="16" y="56" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="12" fill="#94a3b8">Full-Mac scan (15.8×)</text>
+
+      <rect x="168" y="0" width="154" height="76" rx="12" fill="#131c31" stroke="#334155"/>
+      <text x="184" y="34" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif" font-size="26" font-weight="800" fill="#34d399">0 deps</text>
+      <text x="184" y="56" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="12" fill="#94a3b8">Stdlib + auto C engine</text>
+
+      <rect x="336" y="0" width="160" height="76" rx="12" fill="#131c31" stroke="#334155"/>
+      <text x="352" y="34" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif" font-size="26" font-weight="800" fill="#f59e0b">65 tests</text>
+      <text x="352" y="56" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="12" fill="#94a3b8">Unit + invariant suite</text>
+    </g>
+
+    <!-- Bottom pills -->
+    <g transform="translate(0, 296)" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="11.5" font-weight="600">
+      <rect x="0" y="0" width="150" height="26" rx="13" fill="#0f293a" stroke="#38bdf8" stroke-opacity="0.4"/>
+      <text x="75" y="17" text-anchor="middle" fill="#7dd3fc">SHA-256 Signed Batch</text>
+
+      <rect x="160" y="0" width="174" height="26" rx="13" fill="#0d2c26" stroke="#34d399" stroke-opacity="0.4"/>
+      <text x="247" y="17" text-anchor="middle" fill="#6ee7b7">AI Memory Hard-Protected</text>
+
+      <rect x="344" y="0" width="152" height="26" rx="13" fill="#27203a" stroke="#a78bfa" stroke-opacity="0.4"/>
+      <text x="420" y="17" text-anchor="middle" fill="#c4b5fd">Strict --read-only</text>
+    </g>
+  </g>
+
+  <!-- Right column: Terminal Preview Window -->
+  <g transform="translate(580, 44)" filter="url(#shadow)">
+    <rect x="0" y="0" width="568" height="352" rx="14" fill="url(#termBg)" stroke="#334155" stroke-width="1.2"/>
+    <!-- Title bar -->
+    <path d="M14 0 H554 A14 14 0 0 1 568 14 V34 H0 V14 A14 14 0 0 1 14 0 Z" fill="#1e293b"/>
+    <circle cx="20" cy="17" r="5.5" fill="#ef4444"/>
+    <circle cx="38" cy="17" r="5.5" fill="#f59e0b"/>
+    <circle cx="56" cy="17" r="5.5" fill="#22c55e"/>
+    <text x="284" y="21" text-anchor="middle" font-family="'SF Mono', Menlo, Monaco, monospace" font-size="11.5" fill="#94a3b8">cleaner.py — scan --caches apple,apps,ai,ai-heavy --read-only</text>
+
+    <!-- Terminal content -->
+    <g font-family="'SF Mono', Menlo, Monaco, Consolas, monospace" font-size="11.5">
+      <text x="18" y="58" fill="#34d399">$</text>
+      <text x="32" y="58" fill="#e2e8f0">python3 cleaner.py scan --caches ai,ai-heavy --read-only</text>
+
+      <text x="18" y="84" fill="#38bdf8" font-weight="700">Total Reclaimable: 19.54 GB</text>
+      <text x="234" y="84" fill="#64748b">(0.23s · 96.6% kernel CPU)</text>
+
+      <!-- Table header -->
+      <rect x="16" y="96" width="536" height="22" rx="4" fill="#1e293b"/>
+      <text x="24" y="111" fill="#94a3b8" font-weight="700">ID</text>
+      <text x="96" y="111" fill="#94a3b8" font-weight="700">RISK</text>
+      <text x="164" y="111" fill="#94a3b8" font-weight="700">SIZE</text>
+      <text x="242" y="111" fill="#94a3b8" font-weight="700">PATH / NOTES</text>
+
+      <!-- Rows -->
+      <text x="24" y="136" fill="#cbd5e1">ITEM-001</text>
+      <rect x="94" y="124" width="52" height="16" rx="4" fill="#334155"/><text x="101" y="136" fill="#cbd5e1" font-size="10.5">Review</text>
+      <text x="164" y="136" fill="#f8fafc" font-weight="700">11.69 GB</text>
+      <text x="242" y="136" fill="#94a3b8">.../Claude/vm_bundles (running)</text>
+
+      <text x="24" y="159" fill="#cbd5e1">ITEM-002</text>
+      <rect x="94" y="147" width="58" height="16" rx="4" fill="#422006"/><text x="98" y="159" fill="#fbbf24" font-size="10.5">Moderate</text>
+      <text x="164" y="159" fill="#f8fafc" font-weight="700"> 1.24 GB</text>
+      <text x="242" y="159" fill="#94a3b8">~/.cache/codex-runtimes/primary</text>
+
+      <text x="24" y="182" fill="#cbd5e1">ITEM-003</text>
+      <rect x="94" y="170" width="52" height="16" rx="4" fill="#334155"/><text x="101" y="182" fill="#cbd5e1" font-size="10.5">Review</text>
+      <text x="164" y="182" fill="#f8fafc" font-weight="700"> 1.08 GB</text>
+      <text x="242" y="182" fill="#94a3b8">~/.claude/projects/App (active)</text>
+
+      <text x="24" y="205" fill="#cbd5e1">ITEM-004</text>
+      <rect x="94" y="193" width="44" height="16" rx="4" fill="#064e3b"/><text x="102" y="205" fill="#34d399" font-size="10.5">Safe</text>
+      <text x="164" y="205" fill="#34d399" font-weight="700">130.5 MB</text>
+      <text x="242" y="205" fill="#94a3b8">~/.t3/userdata/logs (rotated)</text>
+
+      <text x="24" y="228" fill="#cbd5e1">ITEM-005</text>
+      <rect x="94" y="216" width="44" height="16" rx="4" fill="#064e3b"/><text x="102" y="228" fill="#34d399" font-size="10.5">Safe</text>
+      <text x="164" y="228" fill="#34d399" font-weight="700">172.3 MB</text>
+      <text x="242" y="228" fill="#94a3b8">~/.codex/{.tmp,cache,logs_*}</text>
+
+      <!-- Divider -->
+      <line x1="16" y1="246" x2="552" y2="246" stroke="#1e293b" stroke-width="1"/>
+
+      <!-- Protected AI Memory section -->
+      <rect x="16" y="256" width="536" height="62" rx="8" fill="#0f241f" stroke="#10b981" stroke-opacity="0.4"/>
+      <text x="28" y="275" fill="#34d399" font-weight="700">Protected AI Memory &amp; Configs (Kept — Never Queued)</text>
+      <text x="28" y="294" fill="#a7f3d0">✓ ~/.claude/projects/*/memory  · ~/.codex/memories*  · state_*.sqlite*</text>
+      <text x="28" y="310" fill="#a7f3d0">✓ ~/.t3/userdata/state*.sqlite* · ~/.agents · CLAUDE.md · AGENTS.md</text>
+
+      <text x="18" y="338" fill="#64748b">Read-only mode: 0 bytes written to disk.</text>
+    </g>
+  </g>
+</svg>

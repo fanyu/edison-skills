@@ -1,65 +1,123 @@
-# dev-cache-cleaner
+<p align="center">
+  <img src="assets/hero-banner.svg" alt="dev-cache-cleaner — Fast, Safe macOS Cleaner for Developers and AI Coding Agents" width="100%" />
+</p>
 
-A fast, zero-dependency **macOS Agent Skill + CLI** that audits and safely reclaims disk space left behind by build tools, desktop apps, and AI coding agents — while hard-protecting source code, git metadata, live worktrees, Xcode shared compilation caches, and AI memory/configs.
+<p align="center">
+  <img src="https://img.shields.io/badge/platform-macOS%20(Apple%20Silicon%20%2F%20Intel)-0f172a?style=flat-square&logo=apple&logoColor=white" alt="macOS" />
+  <img src="https://img.shields.io/badge/python-3.9%2B%20(stdlib%20only)-1e3a5f?style=flat-square&logo=python&logoColor=38bdf8" alt="Python 3.9+" />
+  <img src="https://img.shields.io/badge/dependencies-0-064e3b?style=flat-square" alt="Zero Dependencies" />
+  <img src="https://img.shields.io/badge/tests-65%20unit%20%2B%20invariant%20passing-065f46?style=flat-square" alt="65 Tests Passing" />
+  <img src="https://img.shields.io/badge/full--Mac%20scan-1.4s%20(15.8%C3%97)-0c4a6e?style=flat-square" alt="1.4s Full-Mac Scan" />
+  <img src="https://img.shields.io/badge/license-MIT-334155?style=flat-square" alt="MIT License" />
+</p>
 
-Every cleanup follows a strict **scan → prepare → confirm → execute** lifecycle: nothing is deleted without a content-signed batch token, deletions go to the macOS Trash by default, and every path is re-validated immediately before removal.
+<p align="center">
+  <a href="#why-dev-cache-cleaner">Why</a> ·
+  <a href="#performance">Performance</a> ·
+  <a href="#safety-architecture">Safety Model</a> ·
+  <a href="#what-it-scans">Coverage</a> ·
+  <a href="#quick-start">Quick Start</a> ·
+  <a href="#sample-output">Sample Output</a> ·
+  <a href="#testing">Testing</a>
+</p>
 
 ---
 
-## Key Features
+A fast, zero-dependency **macOS Agent Skill + standalone CLI** built for developers using Xcode, modern toolchains, and AI coding agents (Claude Code, Codex, Cursor, Windsurf, T3 Code, Oh My Pi, Ollama, LM Studio).
 
-### 1. Developer & Apple Build Artifacts
-- **Workspace build outputs**: `.build`, `DerivedData`, `*DerivedData*`, `*-derived`, `TestResults`, `*.xcresult`, `*.ipa`, `.next`, `.asc/*`, plus `build`/`out`/`dist`/`target` (**only `Safe` when `git check-ignore` confirms**, otherwise `Review`).
-- **Content-detected DerivedData**: recognises agent-created Xcode DerivedData under *any* directory name (e.g. `/private/tmp/app-audit-dd-ios`) by structure (`Build/Products` or `Build/Intermediates.noindex` + `info.plist`/`Logs`).
-- **Worktree-aware DerivedData slots**: never deletes `.worktree/` checkouts; classifies each `.worktree/DerivedData/<slot>` individually (`sim`/`device`/live `wt-*` → `Review`; orphaned `wt-*`/idle `tmp-*` → `Safe`; private CAS → `Safe`).
-- **Apple toolchain caches (`--caches apple`)**: global DerivedData (one project at a time; **`CompilationCache.noindex` shared CAS is hard-protected**), `iOS DeviceSupport` (**recently used <= 30 days automatically downgraded to `Review`**, stale > 30 days → `Safe`), SwiftUI Previews, Xcode/CoreSimulator caches, `XCTestDevices` (reset safely via `xcrun simctl`, never `rm`), `AppInstallationBinaryDeltas`, XcodeBuildMCP workspaces, CocoaPods, Carthage, SwiftPM (`Moderate`), and Xcode Archives (`Moderate`).
-- **Multi-language toolchains**: opt-in groups for `node` (npm, Yarn, pnpm), `python` (pip, uv), `rust` (Cargo), `go` (build & mod caches), `jvm` (Gradle, Maven), and `brew`.
+It finds **tens of gigabytes** of hidden build outputs, device deltas, stale caches, and AI logs in **~1.4 seconds** — while structurally protecting source code, live git worktrees, Xcode's shared compilation cache, and every AI `memory/` & config file.
 
-### 2. AI Coding Tool Caches & Hard Memory Protection
-- **`--caches ai` (`Safe`)**:
-  - Old Claude Code CLI versions (`~/.local/share/claude/versions/*`, active binary & dotfiles exempt) and old Oh My Pi natives (newest semver & non-semver dirs like `grammars` exempt).
-  - Caches & rotated logs for Claude CLI, Codex (`.tmp`, `cache`, `plugins/cache`, `backups`, `codex-runtime-install-*`, `logs_*.sqlite*`), Cursor & Windsurf (`CachedData`, `CachedExtensionVSIXs`, rotated `logs`), T3 Code rotated logs, Oh My Pi, GitHub Copilot, and Gemini/Antigravity CLI.
-  - Rotated log handler (`rotated_logs`) removes only historical non-open rotated files while preserving active logs and `.lock` files.
-- **`--caches ai-heavy` (`Moderate` / `Review`)**:
-  - Claude Cowork VM (`vm_bundles`), Codex primary runtime, HuggingFace cache (`Moderate`).
-  - **Folder-aggregated Claude session transcripts** (`~/.claude/projects/*`, `session_transcripts` handler): reports one clean row per project with `.jsonl` count, total size, and **active (<= 7d) vs idle** status — while keeping the project folder and sibling `memory/` hard-protected.
-  - Codex `thread_history_*.sqlite*`/sessions/generated images, Oh My Pi sessions/puppeteer/blobs, Ollama & LM Studio local model weights, plus a large `~/.cache/*` (>= 200 MB) fallback to catch unlisted tools.
-- **Explicit Protected AI Memory & Config Report (`--report-protected`)**:
-  - Auto-enabled whenever `ai` or `ai-heavy` is scanned. Outputs a dedicated **`## Protected AI Memory & Configs (Kept — Never Queued)`** table listing paths, sizes, and reasons for `~/.claude/projects/*/memory`, `~/.claude/{CLAUDE.md,settings.json,skills,agents,hooks,plugins,profiles}`, `~/.claude.json`, `~/.codex/{config.toml,AGENTS.md,auth.json,memories*,state_*.sqlite*,skills,agents,rules}`, `~/.t3/userdata/{state*.sqlite*,settings.json,secrets}`, `~/.agents`, `~/.omp/agent/memories`, and project-level `.claude`/`.codex` directories.
-  - Protected entries are never written to `scan-data.json` and can never be selected by `prepare` or `execute`.
+---
 
-### 3. Desktop Apps, Updaters, Orphans & Disk Health
-- **App caches (`--caches apps`)**: Electron/Chromium `Cache`, `Code Cache`, `GPUCache`, `Service Worker/CacheStorage`, `Shared Dictionary`, `GraphiteDawnCache`, `DawnGraphiteCache`, `DawnWebGPUCache` (login state like `Local Storage`, `IndexedDB`, `Cookies` is never touched), large rotated app logs (>= 50 MB), and large `~/Library/Caches/*` (>= 500 MB, `Review`).
-- **Mid-flight updater protection**: Sparkle (`org.sparkle-project.Sparkle`), GoogleUpdater, `*-updater`, and `*/Updates` are guarded by open-handle checks, scoped updater process checks, and a 1-hour recent-write window so an active auto-update can never be corrupted.
-- **Uninstalled app leftovers (`--orphans`)**: inspects 8 `~/Library` roots for bundle-ID folders not owned by any installed `.app` (including nested helper bundles & Electron `app.asar` IDs), launchd job, or known CLI tool; handles `-updater`/`-helper`/`-shipit` suffixes and flags recently written (< 3 days) folders.
-- **Disk & snapshot report (`disk`)**: reports real free space (decimal GB), Trash size, Docker/OrbStack VM disk size (if present), and Time Machine local snapshots (which hold deleted APFS blocks until pruned).
+## Why `dev-cache-cleaner`?
+
+Generic macOS cleaners don't understand developer workspaces or AI coding agents — they either miss 40 GB of per-task `DerivedData` and AI transcripts, or blindly wipe active sessions, `CompilationCache.noindex`, and `.claude`/`.codex` configs.
+
+| Capability | `dev-cache-cleaner` | Generic macOS Cleaners | Manual `rm -rf` / `du` |
+|---|:---:|:---:|:---:|
+| **AI agent caches, logs & old binaries** (Claude, Codex, Cursor, T3, OMP…) | ✅ | ❌ | Manual |
+| **Hard-protects & explicitly reports AI `memory/` & configs** | ✅ | ❌ | ❌ Error-prone |
+| **Xcode `.worktree/DerivedData/<slot>` & content-detected `DerivedData`** | ✅ | ❌ | ❌ |
+| **Protects Xcode Shared CAS (`CompilationCache.noindex`)** | ✅ | ❌ | ❌ |
+| **Active device `iOS DeviceSupport` auto-downgraded (`<= 30d` → Review)** | ✅ | ❌ | ❌ |
+| **Mid-flight updater guard** (Sparkle / GoogleUpdater / open FDs) | ✅ | ❌ | ❌ |
+| **`git check-ignore` evidence for ambiguous `build`/`out`/`dist`/`target`** | ✅ | ❌ | ❌ |
+| **SHA-256 content-signed batch confirmation + execute-time re-validation** | ✅ | ❌ | ❌ |
+| **Strict zero-write `--read-only` audit mode** | ✅ | ❌ | ✅ |
+| **Full-Mac cold scan speed (~100 GB / ~64k dirs)** | **~1.4 s** | 15–60 s | 20–90 s |
+| **Dependencies / cost** | **Zero deps · MIT** | Paid / closed-source | Free |
 
 ---
 
 ## Performance
 
-Built for speed with **zero external dependencies**. On macOS, `scripts/cleaner.py` auto-compiles an embedded C helper once into `~/.cache/dev-cache-cleaner/native-<hash>.dylib` (auto-pruning older builds and falling back cleanly to `du -skx`/`ps`/`lsof` if `cc` is unavailable):
+<p align="center">
+  <img src="assets/benchmark-chart.svg" alt="dev-cache-cleaner performance benchmark chart" width="100%" />
+</p>
 
-- **`size_batch`**: P-core QoS (`QOS_CLASS_USER_INTERACTIVE`) work-stealing `getattrlistbulk(2)` pool tuned to `nt=6` (the APFS VFS scaling optimum on Apple Silicon), with per-root hard-link inode deduplication (`nlink > 1`) and same-filesystem (`st_dev`) checks.
-- **`scan_tree`**: Work-stealing `getattrlistbulk(2)` workspace scanner driven dynamically by Python's rule tables (single source of truth — zero Python/C rule drift).
-- **`paths_open_mask`**: 8-thread single-pass `libproc` open-FD/vnode checker scanning all running processes once per batch.
-- **Two-phase unified pipeline**: Parallel discovery followed by a single unified `size_batch` call overlapped with `paths_open_mask`, `git check-ignore`, and rotated-log scanning.
+On macOS, `scripts/cleaner.py` auto-compiles an embedded zero-dependency C engine on first run (`~/.cache/dev-cache-cleaner/native-<hash>.dylib`, auto-pruning older builds and falling back cleanly to `du -skx` / `ps` / `lsof` if `cc` is absent):
 
-### Measured Benchmarks (12-core Apple Silicon Mac, ~100 GB / ~64,000 directories)
+| Component | How It Works |
+|---|---|
+| **`size_batch`** | P-core QoS (`QOS_CLASS_USER_INTERACTIVE`) work-stealing `getattrlistbulk(2)` pool tuned to `nt=6` (the Apple Silicon APFS VFS optimum), with per-root hard-link inode deduplication (`nlink > 1`) and same-filesystem (`st_dev`) checks. |
+| **`scan_tree`** | Multi-threaded `getattrlistbulk(2)` workspace walker driven dynamically by Python's rule tables at runtime (single source of truth — zero Python/C rule drift). |
+| **`paths_open_mask`** | 8-thread single-pass `libproc` FD/vnode scanner checking all target paths against every running process in one sweep (~10 ms). |
+| **Two-phase pipeline** | Parallel discovery first, then a single unified `size_batch` overlapped with `paths_open_mask`, `git check-ignore`, and rotated-log evaluation. |
 
-| Benchmark | Pure Python (`du`/`lsof`/`glob`) | Native C Engine | Speedup |
+### Measured Benchmarks (12-Core Apple Silicon Mac · ~100 GB · ~64,000 Dirs)
+
+| Workload | Before (Pure Python) | After (Native C Engine) | Speedup |
 |---|---:|---:|---:|
-| Full-Mac cold scan (`--preset all --caches apple,apps --orphans`) | `22.21 s` | **`1.40–1.43 s`** | **~15.8×** |
-| Full-Mac + AI cold scan (`apple,apps,ai,ai-heavy --orphans`, 193 items / 100.9 GB) | — | **`1.46–1.49 s`** | — |
-| Workspace scan (`--path ~/Developer`) | `5.79 s` | **`0.43 s`** | **~13.5×** |
+| Full-Mac cold scan (`--preset all --caches apple,apps --orphans`) | `22.21 s` | **`1.40–1.43 s`** | **15.8×** |
+| Full-Mac + AI (`apple,apps,ai,ai-heavy --orphans`, 193 items / 100.9 GB) | — | **`1.46–1.49 s`** | — |
+| Workspace scan (`--path ~/Developer`) | `5.79 s` | **`0.43 s`** | **13.5×** |
 | AI caches only (`--caches ai`) | — | **`0.09 s`** | — |
 | AI full read-only audit (`--caches ai,ai-heavy --read-only`) | — | **`0.23 s`** | — |
-| 27 GB shared compilation cache (`shared_cas_note`) | `1,371 ms` | **`86.3 ms`** | **~15.9×** |
+| 27 GB Xcode shared CAS (`shared_cas_note`) | `1,371 ms` | **`86.3 ms`** | **15.9×** |
 | Open-handle checks (11 paths) | `~12,280 ms` (`lsof`) | **`10.1 ms`** (`libproc`) | **~1,200×** |
-| Installed app bundle-ID discovery (`installed_bundle_ids`) | `2,323 ms` | **`0.15 ms`** | **~15,000×** |
-| Full test suite (38 → 65 tests) | `11.31 s` | **`2.0–4.7 s`** | **~5×** |
+| Installed app bundle-ID scan (`installed_bundle_ids`) | `2,323 ms` | **`0.15 ms`** | **~15,000×** |
+| Full test suite (38 → 65 tests) | `11.31 s` | **`2.0–4.2 s`** | **~5×** |
 
-> **Hardware ceiling verification**: On a full-Mac cold scan (`real 1.46s`, `user 0.26s`, `sys 7.45s`), **96.6%** of total CPU time (and **98.9%** inside `size_batch`) is spent inside Darwin's XNU/APFS kernel metadata traversal — userspace overhead is under 4%.
+> **Verified hardware ceiling**: On a full-Mac cold scan (`real 1.46s`, `user 0.26s`, `sys 7.45s`), **96.6%** of total CPU time (**98.9%** inside `size_batch`) is spent inside Darwin's XNU/APFS kernel metadata traversal. Userspace overhead is under 4%.
+
+---
+
+## Safety Architecture
+
+<p align="center">
+  <img src="assets/safety-pipeline.svg" alt="Four-stage safety pipeline: Scan, Prepare, Re-Validate, Execute" width="100%" />
+</p>
+
+### Risk Tiers
+
+| Tier | Badge | Meaning | Selected by `--ids safe`? | Allowed with `--permanent`? |
+|---|:---:|---|:---:|:---:|
+| **Safe** | 🟢 | Ephemeral output regenerated cleanly by a rebuild or app launch | ✅ Yes | ✅ Yes |
+| **Moderate** | 🟡 | Reinstallable, but incurs real re-download / symbol cost (SPM cache, pnpm store, Xcode Archives, HuggingFace) | ❌ No | ❌ Refused |
+| **Review** | ⚪ | Needs human judgment (non-git-ignored `build`/`out`, running app caches, recent `DeviceSupport`, active AI sessions, orphans) | ❌ No | ❌ Refused |
+| **Protected** | 🔴 | Source code, git metadata, system trees, `SHARED_CAS`, AI `memory/` & configs — **structurally impossible to queue** | ❌ Never | ❌ Never |
+
+### Hard Guarantees
+- **Content-signed batches**: The batch ID is a SHA-256 digest of `(path, risk, category, handler)` + timestamp. Editing the JSON after preparation invalidates the token and aborts execution.
+- **Canonical & parent-symlink defense**: Resolves macOS `/tmp`, `/var`, `/etc` → `/private/*` aliases and rejects symlinks anywhere in the path or its ancestors.
+- **Injection-safe batched Finder Trash**: Passes paths strictly as `osascript` `argv` elements (never interpolated into AppleScript source) and batches multi-file handlers into a single Finder call.
+- **Live-process & mid-flight updater guards**: Aborts if compilers/test runners (`xcodebuild`, `swift-build`, `xctest`, `clang`, `ld`) are running; skips open Apple/app items; guards Sparkle/GoogleUpdater caches via open FDs, scoped updater processes, and a 1-hour write window.
+- **Exact allocated block sizes**: Uses `ATTR_FILE_ALLOCSIZE` / `st_blocks * 512` with hard-link inode dedup and canonical multi-level nested subtraction so APFS clones and sparse files are never double-counted.
+
+---
+
+## What It Scans
+
+| Group | Targets Covered | Risk & Guards |
+|---|---|---|
+| **Workspace (`--preset all`)** | `.build`, `DerivedData`, `*DerivedData*`, `*-derived`, `TestResults`, `*.xcresult`, `*.ipa`, `.next`, `.asc/*`, content-detected DerivedData, `.worktree/DerivedData/<slot>`, `/private/tmp` | `build`/`out`/`dist`/`target` require `git check-ignore`; live slots & open `/private/tmp/claude-*/s/*` sub-sessions guarded |
+| **`apple`** | Global DerivedData (`SHARED_CAS` protected), `DeviceSupport` (`<= 30d` → `Review`, stale → `Safe`), Previews, Xcode/CoreSimulator caches, `XCTestDevices` (`simctl`), `AppInstallationBinaryDeltas`, CocoaPods, Carthage, SwiftPM (`Moderate`), Archives (`Moderate`) | Skips Apple state while Xcode/Simulator run |
+| **`ai`** | Old Claude Code CLI binaries (active kept), old Oh My Pi natives (newest semver & `grammars` kept), Claude/Codex/Cursor/Windsurf/T3/OMP/Copilot/Antigravity caches & rotated logs, Codex `logs_*.sqlite*` | Open-handle, version-keep, and `rotated_logs` guarded |
+| **`ai-heavy`** | Claude Cowork VM, Codex runtime, HuggingFace (`Moderate`); folder-aggregated Claude `.jsonl` transcripts (`memory/` protected, activity-tagged), Codex `thread_history_*.sqlite*` & sessions, OMP sessions/puppeteer/blobs, Ollama/LM Studio models, `~/.cache/* >= 200 MB` fallback | Active `<= 7d` sessions flagged to keep while working |
+| **`apps`** | Electron/Chromium `Cache`, `Code Cache`, `GPUCache`, `Service Worker/CacheStorage`, `Shared Dictionary`, `Dawn*Cache`; Sparkle, GoogleUpdater, `*-updater`, `*/Updates`; large rotated logs (`>= 50 MB`); `~/Library/Caches/* >= 500 MB` | Login state (`Local Storage`, `IndexedDB`, `Cookies`) never touched; running apps & mid-flight updaters guarded |
+| **`node` / `python` / `rust` / `go` / `jvm` / `brew`** | npm, Yarn, pnpm, pip, uv, Cargo, Go build/mod, Gradle, Maven, Homebrew | Opt-in per ecosystem |
+| **`--orphans`** | Unowned bundle-ID folders across 8 `~/Library` roots (checks installed `.app`s, nested helpers, Electron `app.asar`, launchd jobs, `-updater`/`-helper`/`-shipit` suffixes, CLI tools) | Always `Review`; flags folders written within 3 days |
+| **Hard-Protected (`--report-protected`)** | `~/.claude/projects/*/memory`, `~/.claude/{CLAUDE.md,settings.json,skills,agents,hooks,plugins,profiles}`, `~/.claude.json`, `~/.codex/{config.toml,AGENTS.md,auth.json,memories*,state_*.sqlite*,skills,agents,rules}`, `~/.t3/userdata/{state*.sqlite*,settings.json,secrets}`, `~/.agents`, `~/.omp/agent/memories`, project `.claude`/`.codex` | **Never queued or deletable**; reported separately with sizes |
 
 ---
 
@@ -74,13 +132,13 @@ cp -R edison-skills/dev-cache-cleaner ~/.agents/skills/
 cp -R edison-skills/dev-cache-cleaner ~/.claude/skills/
 ```
 
-Then ask your agent naturally, e.g.:
-- *"Audit AI tool caches and logs on my Mac (read-only) and list which project configs and memories are protected."*
-- *"Scan my Mac for safe build/cache space to reclaim and check Time Machine snapshots."*
+Then ask your agent in plain language:
+- *"Audit AI tool caches and logs on my Mac (read-only), sort by folder size, and list which project configs and memories are protected."*
+- *"Scan my Mac for safe build and cache space to reclaim, and check Time Machine snapshots."*
 
 ### As a Standalone CLI
 
-No installation or virtual environment required — just Python 3.9+:
+Zero installation or virtualenv needed — Python 3.9+ stdlib only:
 
 ```bash
 python3 scripts/cleaner.py disk
@@ -89,70 +147,87 @@ python3 scripts/cleaner.py scan --caches ai,ai-heavy --read-only
 
 ---
 
-## Quick Start (CLI)
+## Quick Start
 
 ```bash
-# 0. Check free space, Trash, Docker/OrbStack VM disk, and Time Machine local snapshots
+# 0. Check real free space, Trash, Docker/OrbStack VM disk, and Time Machine local snapshots
 python3 scripts/cleaner.py disk
 
-# 1a. Strict zero-write investigation (no files written anywhere, includes Protected AI table)
+# 1a. Strict zero-write investigation (0 bytes written to disk; includes Protected AI Memory table)
 python3 scripts/cleaner.py scan --caches ai,ai-heavy --read-only
 
 # 1b. Full developer Mac scan (saves JSON to ~/.cache/dev-cache-cleaner/scan-data.json)
 python3 scripts/cleaner.py scan --preset all --caches apple,apps,ai,ai-heavy --orphans --min-mb 50 --top 25
 
-# 2. Prepare a content-signed batch (all Safe items, or filter by category)
+# 2. Prepare a content-signed batch (Safe items, or filter by category)
 python3 scripts/cleaner.py prepare --ids safe
 python3 scripts/cleaner.py prepare --ids safe --exclude-category xcode_derived_data
 python3 scripts/cleaner.py prepare --category t3_rotated_logs codex_tmp codex_cache
 
-# 3. Dry-run, then execute with the exact confirmation token printed by prepare
+# 3. Preview (dry-run), then execute with the exact token printed above
 python3 scripts/cleaner.py execute --batch BATCH-XXXXXXXX --confirm "confirm BATCH-XXXXXXXX" --dry-run
 python3 scripts/cleaner.py execute --batch BATCH-XXXXXXXX --confirm "confirm BATCH-XXXXXXXX"
 
 # Optional: permanently delete Safe-only items immediately (refuses Moderate/Review)
 python3 scripts/cleaner.py execute --batch BATCH-XXXXXXXX --confirm "confirm BATCH-XXXXXXXX" --permanent
 
-# List every supported cache group and target path
+# Print every supported cache group and target path
 python3 scripts/cleaner.py scan --list-caches
 ```
 
-### Key CLI Flags
+### CLI Flag Reference
 
-| Command | Flag | Purpose |
+| Command | Flag | Description |
 |---|---|---|
+| `disk` | *(none)* | Show free space (GB), Trash size, Docker/OrbStack VM disk, and Time Machine local snapshots |
 | `scan` | `--preset all` | Scan `~/Developer` (`DEV_CACHE_CLEANER_ROOT`), `/private/tmp`, and global DerivedData |
-| `scan` | `--caches <groups\|all>` | Opt-in cache groups: `apple`, `apps`, `ai`, `ai-heavy`, `node`, `python`, `rust`, `go`, `jvm`, `brew` |
-| `scan` | `--orphans` | Scan 8 `~/Library` roots for unowned bundle-ID folders (`Review`) |
-| `scan` | `--report-protected` | Print hard-protected AI memory & config paths (auto-enabled for `ai`/`ai-heavy`) |
-| `scan` | `--read-only` | Strict zero-write mode: skips writing `scan-data.json`, `app-owners.json`, and compiling new `.dylib`s |
-| `scan` | `--min-mb N` / `--top N` | Filter items `< N` MB / cap printed table rows to top `N` |
-| `prepare` | `--ids safe \| ITEM-...` | Select all `Safe` items or explicit IDs |
-| `prepare` | `--category` / `--exclude-category` | Filter prepared batch by category |
-| `execute` | `--dry-run` / `--permanent` | Preview re-validation without deleting / permanently delete `Safe`-only items |
+| `scan` | `--caches <groups\|all>` | `apple`, `apps`, `ai`, `ai-heavy`, `node`, `python`, `rust`, `go`, `jvm`, `brew` |
+| `scan` | `--orphans` | Detect unowned bundle-ID folders across 8 `~/Library` directories (`Review`) |
+| `scan` | `--report-protected` | Print `Protected AI Memory & Configs (Kept)` table (auto-on for `ai`/`ai-heavy`) |
+| `scan` | `--read-only` | Strict zero-write mode: skips `scan-data.json`, `app-owners.json`, and dylib compilation |
+| `scan` | `--min-mb N` / `--top N` | Hide items `< N` MB / cap printed table rows to top `N` |
+| `prepare` | `--ids safe \| ITEM-...` | Select all `Safe` items or explicit item IDs |
+| `prepare` | `--category` / `--exclude-category` | Include or exclude specific categories when creating a batch |
+| `execute` | `--dry-run` / `--permanent` | Test execute-time re-validation / permanently remove `Safe`-only items |
 
 ---
 
-## Safety Architecture
+## Sample Output
 
-- **Four risk tiers**: `Safe` (zero-regret ephemeral output; only tier selected by `--ids safe` and allowed with `--permanent`), `Moderate` (re-downloadable/reinstallable with real cost), `Review` (requires human judgment), `Protected` (structurally impossible to queue or delete).
-- **Content-signed batch tokens**: The batch ID is derived from a SHA-256 digest of `(path, risk, category, handler)` + creation time; editing the batch file after preparation invalidates the token and aborts execution.
-- **Canonical & symlink safety**: Resolves macOS `/tmp`, `/var`, `/etc` → `/private/*` aliases; rejects symlinks in both the target and any ancestor directory at execute time.
-- **Hard-protected containment**: Protected roots protect their entire subtree; `SHARED_CAS` (`CompilationCache.noindex`), `.git`, `.codex`, `.claude`, and all `AI_PROTECTED_SPECS` paths are protected unconditionally — including against ancestor deletion.
-- **Safe Finder Trash**: Paths are passed strictly as `osascript` `argv` elements (immune to quote/command injection), with multi-file handlers batched into a single Finder call.
-- **Live-process & execute-time re-validation**: Aborts while compilers/test runners run; skips open Apple/app/updater items; re-verifies every item's existence, rule match, `git check-ignore`, open handles, and version exemption right before removal.
-- **No double counting**: Multi-level nested items subtract inner sizes from outer items canonically; allocated blocks (`st_blocks * 512` / `ATTR_FILE_ALLOCSIZE`) with hard-link inode dedup match `du` on APFS clones and sparse files.
+<details open>
+<summary><strong>Example: <code>python3 scripts/cleaner.py scan --caches ai,ai-heavy --read-only</code></strong></summary>
 
-Out of scope by design: `~/Library/Developer/CoreSimulator/Devices`, live `.worktree` git checkouts (`git worktree remove`), Docker image pruning (`docker system prune`), and non-cache app databases (`Local Storage`, `IndexedDB`, `Cookies`).
+```markdown
+## Scan Report for caches:ai, caches:ai-heavy
 
----
+**Total Reclaimable Space**: 19.54 GB (48 items)
 
-## Requirements
+| ID | Path | Risk | Category | Size | Notes |
+|---|---|---|---|---|---|
+| ITEM-001 | `/Users/alice/Library/Application Support/Claude/vm_bundles` | **Review** | `claude_cowork_vm` | 11.69 GB | [ai-heavy] Claude Cowork VM image - Claude is running |
+| ITEM-002 | `/Users/alice/.codex/thread_history_1.sqlite` | **Review** | `codex_thread_history` | 1.28 GB | [ai-heavy] Codex thread history DB - active (2026-12-07, keep while working) |
+| ITEM-003 | `/Users/alice/.cache/codex-runtimes/codex-primary-runtime` | **Moderate** | `codex_primary_runtime` | 1.24 GB | [ai-heavy] Codex primary runtime |
+| ITEM-004 | `/Users/alice/.claude/projects/-Users-alice-Developer-SampleApp` | **Review** | `claude_session_transcripts` | 1.08 GB | [ai-heavy] Claude session transcripts (memory/ protected) (4 file(s)) - active (2026-12-07, keep while working) |
+| ITEM-005 | `/Users/alice/.t3/userdata/logs` | **Safe** | `t3_rotated_logs` | 130.53 MB | [ai] T3 Code rotated logs (active kept) (18 rotated) |
+| ITEM-006 | `/Users/alice/.codex/.tmp` | **Safe** | `codex_tmp` | 88.04 MB | [ai] Codex temp |
 
-- **macOS** (Apple Silicon or Intel)
-- **Python 3.9+** (standard library only — zero third-party packages)
-- **Optional**: Xcode Command Line Tools (`cc`) for the auto-compiled native C engine (clean automatic fallback to `du`/`ps`/`lsof` without it)
-- First Trash deletion prompts once for **Automation → Finder**; sizing/removing certain `~/Library` caches requires **Full Disk Access** for your terminal.
+## Protected AI Memory & Configs (Kept — Never Queued)
+
+**Total Protected Space**: 225.02 MB
+
+| Path | Size | Reason |
+|---|---|---|
+| `/Users/alice/.t3/userdata/statev2.sqlite` | 145.91 MB | T3 Code state database |
+| `/Users/alice/.claude/plugins` | 43.46 MB | Claude plugins |
+| `/Users/alice/.claude/skills` | 8.80 MB | Claude skills |
+| `/Users/alice/.agents` | 7.05 MB | Shared agent skills & config |
+| `/Users/alice/.codex/state_5.sqlite` | 6.71 MB | Codex state database |
+| `/Users/alice/.claude/projects/-Users-alice-Developer-SampleApp/memory` | 368.00 KB | Claude Code project memory |
+
+Read-only mode: no scan data written.
+```
+
+</details>
 
 ---
 
@@ -162,28 +237,22 @@ Out of scope by design: `~/Library/Developer/CoreSimulator/Devices`, live `.work
 python3 -m unittest discover -s tests -v
 ```
 
-Includes **65 tests** across `tests/test_cleaner.py` (unit tests) and `tests/test_invariants.py` (deterministic randomized property & formal invariant tests):
-- `SHARED_CAS` & hard AI memory/config protection boundaries (including wildcard future SQLite schemas)
-- Canonical & parent-symlink equivalence
-- Order-invariant multi-level `dedupe_nested` size conservation
-- Batch digest tamper rejection (path, risk, category, handler)
-- Execute-time re-validation & `Safe`-only `--permanent` enforcement
+**65 tests** across `tests/test_cleaner.py` (unit tests) and `tests/test_invariants.py` (deterministic randomized property & formal invariant tests):
+- `SHARED_CAS` & hard AI memory/config protection (including wildcard future SQLite schemas)
+- Canonical `/tmp`/`/var` & ancestor symlink rejection
+- Order-invariant 3-level `dedupe_nested` size conservation
+- Batch SHA-256 tamper rejection across `path`, `risk`, `category`, and `handler`
 - AppleScript `argv` injection resistance (single & batch Trash)
 - Sparse file & cross-directory hard-link sizing accuracy
 - Native C `scan_tree` ≡ Python walker equivalence & single-source-of-truth dynamic rules
-- Live child-process `paths_open_mask` detection, scoped updater guard, recent `DeviceSupport` downgrade, and `--read-only` zero-write proof.
+- Live child-process `paths_open_mask`, scoped updater guard, recent `DeviceSupport` downgrade, and `--read-only` zero-write guarantee
 
 ---
 
-## Documentation
+## Requirements & Documentation
 
-- [`SKILL.md`](SKILL.md) — Agent skill instructions & workflow
-- [`references/rules.md`](references/rules.md) — Complete detection rules & risk tiers
-- [`references/protected-paths.md`](references/protected-paths.md) — Protected paths & invariants
-- [`references/manual-sources.md`](references/manual-sources.md) — System Data, Simulator runtimes, Docker, and git refs
-- [`docs/DESIGN.md`](docs/DESIGN.md) — Architecture, native C engine, and design rationale
-- [`CHANGELOG.md`](CHANGELOG.md) — Release history
-- [`SECURITY.md`](SECURITY.md) — Threat model & vulnerability reporting
+- **Requirements**: macOS (Apple Silicon or Intel), Python 3.9+, zero third-party packages. Optional Xcode Command Line Tools (`cc`) for the auto-compiled native C engine (automatic `du`/`ps`/`lsof` fallback without it). First Trash deletion prompts once for **Automation → Finder**; certain `~/Library` caches require **Full Disk Access**.
+- **Docs**: [`SKILL.md`](SKILL.md) · [`references/rules.md`](references/rules.md) · [`references/protected-paths.md`](references/protected-paths.md) · [`references/manual-sources.md`](references/manual-sources.md) · [`docs/DESIGN.md`](docs/DESIGN.md) · [`CHANGELOG.md`](CHANGELOG.md) · [`SECURITY.md`](SECURITY.md)
 
 ## License
 
