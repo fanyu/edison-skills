@@ -1,97 +1,84 @@
 ---
 name: dev-cache-cleaner
-description: Audit, scan, and safely clean caches and build outputs left by AI coding agents (Claude Code, Codex, ASC) and dev toolchains (Xcode, SPM, CocoaPods, npm, pip, cargo, Gradle). Use when asked to scan or clean agent cache, /private/tmp, build/.build, DerivedData, .worktree artifacts, simulator/device support caches, or to recover disk space.
+description: Find and reclaim disk space on a developer's Mac - build outputs and agent leftovers (DerivedData under any name, /private/tmp, .worktree slots, xcresult), toolchain caches (Xcode, SPM, CocoaPods, npm, pip, cargo, Gradle, Homebrew), AI tool caches/logs/old binaries/local models (Claude, Codex, Cursor, Windsurf, T3 Code, Oh My Pi, Magpie, Copilot, Antigravity, HuggingFace, Ollama, LM Studio) while hard-protecting and reporting AI memory & configs, device install deltas, Electron app caches, updater leftovers, data of uninstalled apps, plus Trash and Time Machine local snapshots. Use when asked to clean caches, audit AI tool disk usage, free disk space, explain "System Data", or find leftovers of deleted apps.
 ---
 
-# Dev Cache Cleaner Skill
+# Dev Cache Cleaner
 
-Reclaim disk space from build and agent caches, without ever deleting source.
+Reclaim disk space on a developer's Mac without deleting source, user data, or AI memory.
+Engine: `scripts/cleaner.py` (`scan` → `prepare` → `execute`, plus `disk`). Zero third-party dependencies.
 
-Always follow **Scan -> Prepare -> Confirm -> Execute**. Deleting without a scan and an explicit
-user confirmation token is STRICTLY PROHIBITED.
-
-## Workflow
-
-### 1. Read-only scan
-
-Projects + global Xcode DerivedData + stale `/private/tmp`:
+## 0. Start with `disk`
 
 ```bash
-python3 "$SKILL_DIR/scripts/cleaner.py" scan --preset all
+python3 "$SKILL_DIR/scripts/cleaner.py" disk
 ```
 
-A single project, or explicit roots:
+Shows free space, Trash size, and Time Machine local snapshots. Check before and after cleaning:
+**deleted files stay allocated while a local snapshot or the Trash still holds them.**
+Remove snapshots with `tmutil deletelocalsnapshots <date>`; empty the Trash with
+`osascript -e 'tell application "Finder" to empty trash'` (retry on Finder prompt error `-128`).
+Both are irreversible: ask first.
+
+## 1. Scan (read-only)
 
 ```bash
-python3 "$SKILL_DIR/scripts/cleaner.py" scan --path ~/Developer/MyApp
+python3 "$SKILL_DIR/scripts/cleaner.py" scan --preset all --caches apple,apps,ai --orphans
+# Pure AI investigation (zero disk writes, includes Protected AI Memory & Configs table):
+python3 "$SKILL_DIR/scripts/cleaner.py" scan --caches ai,ai-heavy --read-only
 ```
 
-Machine-wide toolchain caches are **opt-in** per ecosystem (`apple`, `node`, `python`, `rust`,
-`go`, `jvm`, `brew`, or `all`) — this is usually where the multi-GB wins are:
+- `--preset all`: `~/Developer` (`DEV_CACHE_CLEANER_ROOT`), `/private/tmp`, global DerivedData.
+- `--caches <groups|all>`: `apple`, `apps`, `ai`, `ai-heavy`, `node`, `python`, `rust`, `go`, `jvm`, `brew`
+  (`scan --list-caches` prints every target).
+  - `ai`: Safe AI caches, rotated logs, Cursor/Windsurf caches, and old Claude/OMP binaries (active/newest & non-semver dirs exempt).
+  - `ai-heavy`: Moderate/Review AI VMs, runtimes, folder-aggregated Claude `.jsonl` transcripts with activity status, Codex/OMP sessions, local model weights (HuggingFace/Ollama/LM Studio), and large `~/.cache/*` (>= 200 MB) fallback.
+- `--orphans`: `~/Library` folders named for a bundle ID not owned by any installed app or launchd job (`Review`).
+- `--report-protected`: Prints `## Protected AI Memory & Configs (Kept — Never Queued)` with paths and sizes (auto-enabled whenever `ai` or `ai-heavy` is scanned).
+- `--read-only`: Strict zero-write mode — skips writing `scan-data.json`, `app-owners.json`, and compiling new native dylibs. Use whenever the user asks for an investigation-only scan with zero file modifications.
+- `--min-mb N` / `--top N`: Filter out items smaller than `N` MB or limit printed table rows to top `N` (full filtered list is still written to `scan-data.json`).
+- Otherwise scan data goes to `~/.cache/dev-cache-cleaner/scan-data.json` (the default for `prepare`).
+
+Show the total, top cleanable items (full absolute paths, sizes, risk, notes), and protected AI memory/configs when relevant. Sizes are allocated blocks, like `du`.
+
+## 2. Prepare, confirm, execute
 
 ```bash
-python3 "$SKILL_DIR/scripts/cleaner.py" scan --preset all --caches apple
-python3 "$SKILL_DIR/scripts/cleaner.py" scan --list-caches   # what each group covers
+python3 "$SKILL_DIR/scripts/cleaner.py" prepare --ids safe [--exclude-category ...]   # or --category ... / --ids ITEM-001 ITEM-004
+python3 "$SKILL_DIR/scripts/cleaner.py" execute --batch BATCH-XXXX --confirm "确认 BATCH-XXXX" [--permanent]
 ```
 
-Items are sorted largest first. Show the user the total and the top items — not all 60 rows.
-If the scan warns that `xcodebuild`/`xctest` is running, stop and wait; cleaning mid-build
-corrupts it (`execute` refuses outright). If Xcode or the Simulator is open, `execute` still runs
-but skips items under `~/Library/Developer/Xcode|CoreSimulator|XCTestDevices`, since those apps
-own that state — quit them and re-run to include those items.
+- **Confirmation.** The user's go-ahead in chat on the items you listed is the confirmation; pass the token yourself. When the user asked to clean `Safe` items without asking, a `Safe`-only batch needs no further question. `Moderate`, `Review`, and orphan items always need explicit approval on those named items.
+- **`--permanent` for `Safe` items.** Trash does not free space until emptied. Use Trash (the default) for `Review`/`Moderate`/orphans so they remain restorable.
+- `execute` aborts while compilers/test runners are running, skips Apple/Simulator state while those apps are open, skips app caches while their app is running, and re-validates every item before deletion.
+- Run `disk` again afterwards and report the real change in free space.
 
-Default scan root for `--preset all` is `~/Developer`; override with `DEV_CACHE_CLEANER_ROOT`.
+## What it finds
 
-### 2. Prepare a batch
-
-Ask which items to clean, or take every `Safe` one. **`--ids safe` never picks up a `Review`
-item** — those are the ones you have to put in front of the user by name and ask about:
-
-```bash
-python3 "$SKILL_DIR/scripts/cleaner.py" prepare --scan-data scan-data.json --ids safe
-python3 "$SKILL_DIR/scripts/cleaner.py" prepare --scan-data scan-data.json --ids ITEM-001 ITEM-002
-```
-
-### 3. Ask for confirmation
-
-> "Please confirm batch execution by replying with: `确认 BATCH-A1B2C3D4`" (or `confirm BATCH-A1B2C3D4`)
-
-### 4. Execute
-
-```bash
-python3 "$SKILL_DIR/scripts/cleaner.py" execute --batch BATCH-A1B2C3D4 --confirm "确认 BATCH-A1B2C3D4"
-```
-
-Every item's status is printed; a `failed` item (usually a missing Finder automation permission)
-keeps the batch file so it can be retried, and the command exits non-zero.
-
-Items go to the macOS Trash and can be restored. **Trash does not free the disk until it is
-emptied** — say so after a multi-GB clean, and offer `--permanent` (`rm -rf`, `Safe` items only)
-when the user is actually short on space.
-
-## What gets found
-
-| Where | What |
+| Source | Risk |
 | :--- | :--- |
-| Any scanned project root | `.build`, `build`, `DerivedData`, `*DerivedData*`, `*-derived`, `TestResults`, `*.xcresult`, `*.ipa`, `out`, `dist`, `.next`, `target`, `.asc/artifacts\|runs\|release`, `.sc` |
-| `.worktree/`, `.worktrees/` | walked into — artifacts inside are queued, the git worktree checkouts themselves never are |
-| `/private/tmp` | (a) build artifacts at any depth, **age ignored**, `Safe`; (b) other top-level entries idle > 7 days (`--tmp-days N`) as `Review` — age alone is not evidence they are disposable. `cc-socks` and dotfiles are never queued; idle `claude-*`/`codex-*`/`cursor-*` scratch appears only as `Review` |
-| `--caches <group>` | machine-wide caches: Xcode DeviceSupport/Previews/Archives, CoreSimulator caches, XCTestDevices, SPM, CocoaPods, Carthage, npm/yarn/pnpm, pip/uv, cargo, Go, Gradle/Maven, Homebrew |
-| `Review` (never auto-selected) | generically-named `build`/`out`/`dist`/`target` that git does not confirm is ignored, unknown `/private/tmp` entries, idle agent scratch dirs |
-| Moderate (never auto-selected) | `Pods`, `node_modules`, `.venv`, `vendor`, `SourcePackages`, Xcode `Archives`, pnpm store, Gradle/Maven/Go module caches |
+| Project build output: `.build`, `DerivedData`, `*DerivedData*`, `*-derived`, `TestResults`, `*.xcresult`, `*.ipa`, `.next`, `.asc/*`; `build`/`out`/`dist`/`target` only if git-ignored | Safe (else Review) |
+| `*.xcarchive` anywhere (holds dSYMs of shipped builds) | Moderate |
+| DerivedData **under any name**, recognised by contents (`Build/Products` + `info.plist`/`Logs`) | Safe |
+| `.worktree/DerivedData/<slot>`: `sim`/`device`/live `wt-*` vs orphaned `wt-*`/idle `tmp-*` | Review / Safe |
+| `/private/tmp`: build artifacts (any age); idle > 7d entries; idle unheld `claude-*/s/*` sub-sessions | Safe / Review |
+| `apple`: global DerivedData (shared CAS protected), stale DeviceSupport (> 30d; recent <= 30d downgraded to `Review`), Previews, Xcode/CoreSimulator caches, XCTestDevices (> 20 GB or > 20 devices), CocoaPods/Carthage, `AppInstallationBinaryDeltas`, XcodeBuildMCP workspaces | Safe (recent DeviceSupport Review; SPM cache & Archives Moderate) |
+| `apps`: Electron/Chromium caches (`Cache`, `Code Cache`, `GPUCache`, `Service Worker/CacheStorage`, `Shared Dictionary`, `Dawn*Cache`), Sparkle, GoogleUpdater, `*-updater`, `*/Updates` | Safe (Review if running, open, or updater active / written < 1h) |
+| `apps`: large `~/Library/Logs/*` & `Application Support/*/Log` (>= 50 MB, rotated/non-open only); `~/Library/Caches/*` >= 500 MB | Review |
+| `ai`: old Claude/OMP binaries (active/newest kept), Claude/Codex/Cursor/Windsurf/T3/OMP/Magpie/Copilot/Antigravity caches & rotated logs, Codex `logs_*.sqlite*` | Safe (open/rotated/version guarded) |
+| `ai-heavy`: Claude Cowork VM, Codex runtime, HuggingFace (`Moderate`); folder-aggregated Claude `.jsonl` transcripts (`memory/` hard-protected), Codex/OMP sessions & `thread_history_*.sqlite*` (activity-tagged), Ollama/LM Studio models, large `~/.cache/*` >= 200 MB (`Review`) | Moderate / Review |
+| `--orphans`: unowned bundle-ID folders across `~/Library/{Application Support,Caches,Containers,Group Containers,HTTPStorages,WebKit,Saved Application State,Logs}` | Review |
+| `Pods`, `node_modules`, `.venv`, `vendor`, `SourcePackages`, pnpm store, Gradle/Maven/Go modules | Moderate |
 
-Risk tiers, every rule, and every cache target: `references/rules.md`.
-Paths that can never be queued: `references/protected-paths.md`.
+Full rules: `references/rules.md`. Never-queued paths: `references/protected-paths.md`.
+Manual sources (System Data, simulator runtimes, in-app storage, git refs): `references/manual-sources.md`.
 
-## Judgement calls to make for the user
+## Judgement calls
 
-- **`Review` items** — the tool deliberately refuses to decide. Show the item, its reason, and let
-  the user answer. Never quietly promote one into a batch.
-
-- **`SourcePackages` / `Pods` / `node_modules`** — cheap in space, expensive in re-download. Only
-  queue them when the user is genuinely out of disk.
-- **Xcode `Archives`** — holds the dSYMs for builds already shipped. Deleting them loses crash
-  symbolication for those releases. Never include without saying this out loud.
-- **`pnpm store`** — existing `node_modules` hard-link into it; removing it breaks installed trees.
-- **Global Xcode DerivedData while Xcode is open** — it is recreated and re-indexed immediately;
-  usually not worth the churn.
+- **Reused download caches** (SwiftPM, npm, pip, uv, HuggingFace) and **active DeviceSupport**: keep unless short on space; note re-download cost.
+- **Xcode `Archives` / `*.xcarchive`**: hold dSYMs for shipped builds; offer archiving externally before deleting.
+- **APFS clones**: `XCTestDevices` and cloned simulators share blocks, so `du` is an upper bound; report real free-space change from `disk`.
+- **Orphans**: Spotlight can miss apps on external disks, and CLI tools can own bundle-ID folders (add to `TOOL_OWNED_IDS`). Recently written orphans (< 3 days) are flagged. For app-name folders (not bundle IDs), confirm removal via exact `mdfind "kMDItemFSName == '<Name>.app'"` (never substring wildcards).
+- **Non-cache app state** (`Local Storage`, `IndexedDB`, `Cookies`, app databases): never queue.
+- **AI memory & active sessions**: `memory/` / `memories/`, `CLAUDE.md`, `AGENTS.md`, `auth.json`, `state_*.sqlite*`, `state*.sqlite*`, and `~/.agents` are hard-protected and surfaced in the Protected table when scanning AI groups; keep `active` (< 7d) sessions for ongoing projects unless the user explicitly asks to clear them.
+- **`du` vs System Settings**: see `references/manual-sources.md`.

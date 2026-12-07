@@ -15,14 +15,16 @@ Matched with shell globs against the entry name; a pattern containing `/` matche
 
 | Category | Patterns | Risk | Notes |
 | :--- | :--- | :--- | :--- |
-| `build_compiler_output` — tool-owned names | `.build`, `DerivedData`, `*DerivedData*`, `*-derived`, `*-Derived`, `fastlane_build`, `.next` | Safe | The glob forms matter: agents name per-task DerivedData things like `fan-104-tests-derived` or `CodexDerivedData-mac` |
+| `build_compiler_output` — tool-owned names | `.build`, `DerivedData`, `*DerivedData*`, `*-derived`, `*-Derived`, `fastlane_build`, `.next` | Safe | The glob forms matter: agents name per-task DerivedData things like `task-104-tests-derived` or `CodexDerivedData-mac` |
 | `build_compiler_output` — ambiguous names | `build`, `out`, `dist`, `target` | Safe **only if** `git check-ignore` says the path is ignored, otherwise **Review** | Same category and same patterns list in the code (`AMBIGUOUS_NAMES`); a directory called `build` is build output in one repo and checked-in source in another, so git is the evidence. Outside a git repo they are always `Review` |
 | `xcode_test_results` | `TestResults`, `*.xcresult` | Safe | Test bundles are garbage the moment the run is read |
-| `build_packages` | `*.ipa`, `*.xcarchive` | Safe | Rebuildable; shipped archives live under Xcode `Archives` (Moderate) |
+| `build_packages` | `*.ipa` | Safe | Rebuildable |
+| `build_archives` | `*.xcarchive` | **Moderate** | Holds the dSYMs of a build that may have shipped (release scripts often leave the only copy in the repo, e.g. `.worktree/Artifacts/release-x`); archive it before deleting |
 | `agent_asc_artifacts` | `.asc/artifacts`, `.asc/runs`, `.asc/release` | Safe | ASC workflow outputs |
 | `agent_debug_logs` | `.sc` | Safe | Superconductor debug logs |
 | `pkg_dependencies` | `Pods`, `node_modules`, `.venv`, `vendor` | Moderate | Re-install cost |
 | `spm_checkouts` | `SourcePackages` | Moderate | Forces a package re-resolve on the next build |
+| `build_compiler_output` — by contents | any directory with `Build/Products` or `Build/Intermediates.noindex` plus `info.plist`, `Logs`, `ModuleCache.noindex` or `SourcePackages` | Safe | Xcode DerivedData whatever an agent named it (`app-audit-dd-ios`, `DD-task`) |
 | `tmp_build_artifact` | any of the above, anywhere under `/private/tmp` | Safe | **Age ignored** — a test bundle written a minute ago is still garbage |
 | `tmp_stale` | other top-level `/private/tmp` entries idle > 7 days | **Review** | No rule identifies them; mtime alone does not prove they are disposable, so the user decides. `cc-socks` and dotfiles are never queued |
 | `tmp_agent_session` | idle `claude-*`, `codex-*`, `cursor-*` scratch dirs | **Review** | A prefix does not tell you whether a session is live; these are only ever offered, never auto-selected |
@@ -30,6 +32,22 @@ Matched with shell globs against the entry name; a pattern containing `/` matche
 `.worktree/` and `.worktrees/` are intentionally **not** rules: they hold live git worktrees. The
 scanner walks into them and matches only the build artifacts inside. Removing a worktree checkout
 is `git worktree remove`, out of scope for this tool.
+
+### `.worktree/DerivedData` slots
+
+`<repo>/.worktree/DerivedData` itself is never one item. Each child is a per-worktree build slot
+and is classified on its own, category `derived_data_slot`. Last
+used = newest mtime of the slot, its `info.plist`, `Logs/Build`, `Logs/Test`.
+
+| Slot | Risk |
+| :--- | :--- |
+| `sim`, `device` (reusable, primary checkout) | Review |
+| `wt-<name>`, `.worktree/<name>` exists | Review |
+| `wt-<name>`, worktree gone | Safe |
+| `tmp-*` idle > 7 days / used within 7 days | Safe / Review |
+| anything else (legacy `test`, `bugfix`, ...) idle > 7 days / recent | Safe / Review |
+| `CompilationCache.noindex` (private CAS from a build without `COMPILATION_CACHE_CAS_PATH`) | Safe |
+| any slot a running process references (`pgrep -f <slot path>`) | Review; skipped at execute |
 
 Only `*.ipa` is matched as a file; every other rule matches directories.
 
@@ -39,9 +57,10 @@ Only `*.ipa` is matched as a file; every other rule matches directories.
 
 | Group | Targets | Risk |
 | :--- | :--- | :--- |
-| `apple` | Xcode DerivedData, `*DeviceSupport/*`, `UserData/Previews`, `Caches/com.apple.dt.Xcode`, `CoreSimulator/Caches`, SPM cache, CocoaPods cache, Carthage cache | Safe |
-| `apple` | `XCTestDevices` | Safe above 20 GiB, otherwise **Review** — it is simctl-managed state, not a plain cache |
-| `apple` | Xcode `Archives` | **Moderate** — holds dSYMs for builds you shipped; deleting loses crash symbolication |
+| `apple` | Xcode DerivedData, stale `*DeviceSupport/*` (> 30d; recent <= 30d downgraded to **Review**), `UserData/Previews`, `Caches/com.apple.dt.Xcode`, `CoreSimulator/Caches`, CocoaPods cache, Carthage cache | Safe (recent DeviceSupport **Review**) |
+| `apple` | `XCTestDevices` | Safe above 20 GiB **or** 20 devices, otherwise **Review** — simctl-managed state, reset with `simctl delete all`. Test clones are APFS clones of the source simulator: 15.9 GB by `du` can return only a few MB, so quote the size as an upper bound |
+| `apple` | `AppInstallationBinaryDeltas` (CoreDeviceService container; physical-device install deltas, 5–10 GB), XcodeBuildMCP `workspaces` | Safe |
+| `apple` | SwiftPM cache (`Caches/org.swift.swiftpm`), Xcode `Archives` | **Moderate** — SPM forces re-downloads; Archives hold dSYMs for builds you shipped |
 | `node` | `~/.npm/_cacache`, Yarn cache | Safe |
 | `node` | pnpm store | **Moderate** — existing `node_modules` hard-link into it and break |
 | `python` | pip cache, uv cache | Safe |
@@ -50,6 +69,37 @@ Only `*.ipa` is matched as a file; every other rule matches directories.
 | `go` | `~/go/pkg/mod` | Moderate |
 | `jvm` | Gradle caches, Maven repository | Moderate |
 | `brew` | Homebrew download cache | Safe |
+| `apps` | Electron/Chromium `Cache`, `Code Cache`, `GPUCache`, `Service Worker/CacheStorage`, `Shared Dictionary`, `GraphiteDawnCache`, `DawnGraphiteCache`, `DawnWebGPUCache` | Safe; **Review** while app is running, skipped at execute |
+| `apps` | Sparkle `org.sparkle-project.Sparkle`, GoogleUpdater `crx_cache`, `~/Library/Caches/*-updater`, `~/Library/Caches/*/Updates` | Safe (**Review** / skipped at execute if open, modified < 1h, or `Autoupdate`/`Updater`/`GoogleUpdater` running) |
+| `apps` | `~/Library/Logs/*`, `~/Library/Application Support/*/Log` (>= 50 MB, `rotated_logs` handler); any `~/Library/Caches/*` >= 500 MB | **Review** — rotated/non-open log files only; verify caches keep no downloads |
+| `ai` | Old Claude CLI binaries (`~/.local/share/claude/versions/*`, active binary & dotfiles exempt), old Oh My Pi natives (`~/.omp/natives/*`, newest semver & non-semver dirs like `grammars` exempt), Claude CLI cache, Cursor & Windsurf `CachedData`/`CachedExtensionVSIXs`/`logs`, Codex `.tmp`/`cache`/`plugins/cache`/`backups`/`codex-runtime-install-*`/`logs_*.sqlite*`, T3 rotated logs (`rotated_logs` handler), Oh My Pi cache/logs, Magpie, Copilot, Antigravity caches/logs | **Safe** (open-handle / version / rotated-log guarded) |
+| `ai-heavy` | Claude Cowork VM (`vm_bundles`), Codex primary runtime, `~/.cache/huggingface` (`Moderate`); folder-aggregated Claude `.jsonl` transcripts (`~/.claude/projects/*`, `session_transcripts` handler — `memory/` hard-protected), Codex `thread_history_*.sqlite*`/`sessions`/`generated_images`/`.chatgpt-projects`, Oh My Pi `puppeteer`/`sessions`/`blobs`, `~/.ollama/models`, `~/.lmstudio/models`, and large `~/.cache/*` >= 200 MB fallback (`Review`, activity-tagged for active <= 7d vs idle sessions) | **Moderate** / **Review** — sibling `memory/` & `memories/` are hard-protected and listed in the read-only Protected table |
+
+Login state (`Local Storage`, `IndexedDB`, `Cookies`) and app databases are never targets.
+
+## Orphaned app data (opt-in via `--orphans`), category `orphan_app_data`, always Review
+
+Direct children of `~/Library/{Application Support, Caches, Containers, Group Containers,
+HTTPStorages, WebKit, Saved Application State, Logs}` named like a bundle ID (three or more
+components after dropping a team-ID, `group.` or `groups.` prefix and `.savedState`), at least
+1 MB, and not owned:
+
+- owned = an installed app's `CFBundleIdentifier` (every `.app` Spotlight knows, plus
+  `/Applications` and `~/Applications`), the IDs of helper bundles inside it (`MacOS`,
+  `SharedSupport`, `Helpers`, `Frameworks`, `Library/LoginItems`, `XPCServices`, `PlugIns`;
+  Microsoft AutoUpdate's `com.microsoft.autoupdate.fba`), an Electron app's `package.json`
+  `name`/`productName`/`build.appId` (UGREEN NAS is `com.ugreen.pro.client` but keeps its data in
+  `com.ugreen.desktop`), a launchd job label, a known command-line tool (`TOOL_OWNED_IDS`:
+  `com.firebase.crashlytics.upload-symbols`, `com.openai.sky.cuaservice`), or a cache target's folder name, matched exactly, after stripping `-updater`/`-helper`/`-shipit` suffixes, as
+  a prefix of the folder's ID (helpers, extensions), or with the folder as a vendor-level prefix
+  of an installed ID;
+- `com.apple.*` is never a candidate.
+
+A folder written to in the last 3 days (its own or a direct child's mtime) says so in its
+description: something may still use it, so ask what it is before offering it.
+
+Ownership is re-checked at execute (`skipped_now_owned`). Only the folder itself may be
+deleted; everything inside it stays protected.
 
 `XCTestDevices` is simctl-managed: it is reset with
 `xcrun simctl --set <path> delete all`, never by deleting the directory behind simctl's back.
@@ -59,10 +109,17 @@ Only `*.ipa` is matched as a file; every other rule matches directories.
 `protected-paths.md` lists them. Containment is what matters: everything **under** a protected
 root is protected too, so an explicit `scan --path /private/var` or `--path ~/Library` walks in and
 comes back empty. The only exceptions are the paths this tool exists to clean — the entries in the
-`--caches` table above, the contents of `/private/tmp`, and the user's own `$TMPDIR`.
+`--caches` table above, the contents of `/private/tmp`, the user's own `$TMPDIR`, and orphan-shaped
+direct children of the `--orphans` roots.
 
 `$HOME`, `/Users`, `/Volumes` and `/Applications` protect only themselves: they are containers for
 ordinary working space (`~/Developer` is under `$HOME`), so their children stay scannable.
+
+## Reporting
+
+No space is counted twice. An item inside another item (a Sparkle download inside an app's
+Caches folder, an Electron cache inside an orphan folder) is kept as its own entry and its size
+is subtracted from the outer one; an outer item left with under 1 MB is dropped.
 
 ## Execution guards
 - `execute` aborts if a compiler or test runner is running: `xcodebuild`, `swift-build`,
@@ -71,11 +128,12 @@ ordinary working space (`~/Developer` is under `$HOME`), so their children stay 
   running, the run continues but every item under `~/Library/Developer/Xcode`,
   `~/Library/Developer/CoreSimulator`, `~/Library/Developer/XCTestDevices` or
   `~/Library/Caches/com.apple.dt.Xcode` is skipped — those apps own that state.
-- The batch id is a SHA-256 digest of the canonical item list (path, risk, handler) plus the
+- The batch id is a SHA-256 digest of the canonical item list (`path`, `risk`, `category`, `handler`) plus the
   creation time. It is recomputed at execute time: a batch file edited after preparation no
   longer matches the confirmed token and is refused.
-- Every item is re-validated at execute time (still exists, not protected, not a symlink, still
-  matches its rule). Anything that changed since the scan is skipped, not deleted.
+- Every item is re-validated at execute time (still exists, no symlink in path or parent, not protected, not containing `SHARED_CAS` or hard-protected AI memory, still matches its exact cache target/rule and `git check-ignore` for Safe ambiguous names, not open by a running process). Anything that changed since the scan is skipped, not deleted.
 - Default deletion is the macOS Trash — restorable, but space is only freed once it is emptied.
 - `--permanent` does `rm -rf` and refuses anything not classified `Safe`.
-- Item sizes are allocated blocks (`st_blocks`), matching `du`, not apparent file size.
+- Item sizes are allocated blocks (`st_blocks`), matching `du`, not apparent file size. Finder shows
+  apparent size; Xcode's compilation cache (`CompilationCache.noindex`) is sparse, so Finder can show
+  ~50 GB where `du` shows a few. The scan prints a note when the shared CAS is over 30 GB; Xcode prunes it on the next build that passes `COMPILATION_CACHE_LIMIT_SIZE`, so it is never queued.

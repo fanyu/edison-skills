@@ -4,6 +4,7 @@ import subprocess
 import json
 import shutil
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 from pathlib import Path
@@ -13,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).parent.parent))
 
 from scripts.cleaner import (Scanner, is_protected, BatchManager, match_rule, scan_tmp,
                              scan_caches, CACHE_GROUPS, HOME)
+import scripts.cleaner as cleaner
 
 class TestDevAgentCleaner(unittest.TestCase):
     def setUp(self):
@@ -53,24 +55,78 @@ class TestDevAgentCleaner(unittest.TestCase):
         wt = self.tmp_path / "Proj" / ".worktree"
         (wt / "task-a" / "build").mkdir(parents=True)
         (wt / "task-a" / "build" / "o.o").write_text("x")
-        (wt / "DerivedData").mkdir()
-        (wt / "DerivedData" / "big.bin").write_text("y")
+        (wt / "DerivedData" / "sim").mkdir(parents=True)
+        (wt / "DerivedData" / "sim" / "big.bin").write_text("y")
         (wt / "TestResults").mkdir()
         (wt / "run.xcresult").mkdir()
         (wt / "run.xcresult" / "info.plist").write_text("z")
 
-        paths = {Path(i["path"]).name for i in Scanner(self.tmp_path / "Proj").scan()}
-        # artifacts inside .worktree are found, the worktree checkout itself is never queued
-        self.assertSetEqual(paths, {"build", "DerivedData", "TestResults", "run.xcresult"})
+        with patch("scripts.cleaner.slot_busy", return_value=False):
+            paths = {Path(i["path"]).name for i in Scanner(self.tmp_path / "Proj").scan()}
+        # artifacts inside .worktree are found, the worktree checkout itself is never queued;
+        # .worktree/DerivedData is reported per slot, not as one item
+        self.assertSetEqual(paths, {"build", "sim", "TestResults", "run.xcresult"})
+
+    def _slots(self, root=None):
+        with patch("scripts.cleaner.slot_busy", return_value=False):
+            items = Scanner(root or self.tmp_path / "Proj").scan()
+        return {Path(i["path"]).name: i for i in items if i["category"] == "derived_data_slot"}
+
+    def test_worktree_derived_data_is_judged_per_slot(self):
+        wt = self.tmp_path / "Proj" / ".worktree"
+        (wt / "live").mkdir(parents=True)                     # a live worktree checkout
+        old = 86400                                           # 1970: idle for decades
+        for name in ("sim", "device", "wt-live", "wt-gone", "tmp-old", "tmp-new",
+                     "test", "fresh-legacy", "CompilationCache.noindex"):
+            (wt / "DerivedData" / name).mkdir(parents=True)
+            (wt / "DerivedData" / name / "f").write_text("x")
+        for name in ("sim", "device", "wt-live", "wt-gone", "tmp-old", "test"):
+            os.utime(wt / "DerivedData" / name, (old, old))
+        risk = {n: i["risk"] for n, i in self._slots().items()}
+        self.assertEqual(risk, {
+            "sim": "Review", "device": "Review",               # reusable, however old
+            "wt-live": "Review", "wt-gone": "Safe",            # owner exists / is gone
+            "tmp-old": "Safe", "tmp-new": "Review",            # idle overflow / maybe running
+            "test": "Safe", "fresh-legacy": "Review",          # non-standard: idle / recent
+            "CompilationCache.noindex": "Safe",                # private CAS, never wanted
+        })
+
+    def test_slot_root_scanned_directly(self):
+        dd = self.tmp_path / "Proj" / ".worktree" / "DerivedData"
+        (dd / "device").mkdir(parents=True)
+        (dd / ".DS_Store").write_text("x")                    # files beside slots are ignored
+        self.assertEqual(set(self._slots(dd)), {"device"})
+
+    def test_busy_slot_is_never_safe_and_skipped_at_execute(self):
+        dd = self.tmp_path / "Proj" / ".worktree" / "DerivedData"
+        (dd / "tmp-x").mkdir(parents=True)
+        os.utime(dd / "tmp-x", (86400, 86400))
+        with patch("scripts.cleaner.slot_busy", return_value=True):
+            item = Scanner(dd).scan()[0]
+        self.assertEqual(item["risk"], "Review")
+        item["risk"] = "Safe"
+        manager = BatchManager(work_dir=self.tmp_path)
+        batch = manager.create_batch([item])
+        with patch("scripts.cleaner.builds_running", return_value=[]), \
+             patch("scripts.cleaner.apple_state_writers_running", return_value=[]), \
+             patch("scripts.cleaner.slot_busy", return_value=True):
+            res = manager.execute_batch(batch["batch_id"], f"确认 {batch['batch_id']}", permanent=True)
+        self.assertEqual(res["executed_items"][0]["status"], "skipped_in_use")
+        self.assertTrue((dd / "tmp-x").exists())
+
+    def test_plain_derived_data_outside_worktree_is_still_one_item(self):
+        (self.tmp_path / "Proj" / "DerivedData" / "sim").mkdir(parents=True)
+        items = Scanner(self.tmp_path / "Proj").scan()
+        self.assertEqual([Path(i["path"]).name for i in items], ["DerivedData"])
 
     def test_custom_named_derived_data(self):
-        # agents name per-task DerivedData like `fan-104-tests-derived` / `CodexDerivedData-mac`
+        # agents name per-task DerivedData like `task-104-tests-derived` / `CodexDerivedData-mac`
         proj = self.tmp_path / "Proj" / ".worktree"
-        for name in ("fan-104-tests-derived", "CodexDerivedData-mac", "src"):
+        for name in ("task-104-tests-derived", "CodexDerivedData-mac", "src"):
             (proj / name).mkdir(parents=True)
             (proj / name / "f").write_text("x")
         found = {Path(i["path"]).name for i in Scanner(self.tmp_path / "Proj").scan()}
-        self.assertSetEqual(found, {"fan-104-tests-derived", "CodexDerivedData-mac"})
+        self.assertSetEqual(found, {"task-104-tests-derived", "CodexDerivedData-mac"})
 
     def test_root_itself_reported_as_item(self):
         derived = self.tmp_path / "DerivedData"
@@ -116,11 +172,29 @@ class TestDevAgentCleaner(unittest.TestCase):
             self.assertTrue(is_protected(Path(p)), f"{p} is not protected")
         # ...except the targets this tool is explicitly built to clean.
         for p in ("/private/tmp/some-scratch", "/tmp/some-scratch",
-                  str(HOME / "Library/Developer/Xcode/DerivedData"),
+                  str(HOME / "Library/Developer/Xcode/DerivedData/App-abc"),
                   str(HOME / "Library/Caches/org.swift.swiftpm")):
             self.assertFalse(is_protected(Path(p)), f"{p} should be scannable")
         # Ordinary working space under $HOME stays scannable.
         self.assertFalse(is_protected(HOME / "Developer/App/build"))
+
+    def test_global_derived_data_never_queues_shared_cas(self):
+        import scripts.cleaner as c
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "DerivedData"
+            for name in ("App-abc", "CompilationCache.noindex"):
+                (root / name).mkdir(parents=True)
+                (root / name / "f").write_bytes(b"x" * 4096)
+            with patch.object(c, "GLOBAL_DERIVED", root), \
+                 patch.object(c, "SHARED_CAS", root / "CompilationCache.noindex"):
+                paths = {Path(i["path"]).name for i in c.scan_global_derived()}
+                bm = c.BatchManager(Path(tmp))
+                ok = bm._revalidate({"path": str(root / "App-abc"), "category": "xcode_derived_data"})
+                cas = bm._revalidate({"path": str(root / "CompilationCache.noindex"),
+                                      "category": "xcode_derived_data"})
+            self.assertEqual(paths, {"App-abc"})
+            self.assertEqual(ok, "")
+            self.assertEqual(cas, "shared_cas")
 
     def test_explicit_scan_of_a_protected_root_finds_nothing(self):
         # `--path /private/var` / `--path ~/Library` must not walk in and queue a `build` it finds.
@@ -297,6 +371,130 @@ class TestDevAgentCleaner(unittest.TestCase):
         # Verify valid confirmation succeeds in dry-run
         result = manager.execute_batch(batch["batch_id"], confirmation=f"确认 {batch['batch_id']}", dry_run=True)
         self.assertTrue(result["success"])
+
+    # --- whole-Mac sources ---------------------------------------------------------------
+
+    def _fake_derived(self, path):
+        (path / "Build/Products").mkdir(parents=True)
+        (path / "Logs").mkdir()
+        (path / "info.plist").write_text("x")
+
+    def test_derived_data_recognised_by_contents_under_any_name(self):
+        root = self.tmp_path / "tmp"
+        self._fake_derived(root / "agent-task-dd")
+        (root / "notes").mkdir(parents=True)
+        (root / "notes" / "Build").mkdir()           # a lone Build/ is not evidence
+        items = Scanner(root).scan()
+        self.assertEqual([Path(i["path"]).name for i in items], ["agent-task-dd"])
+        self.assertEqual(items[0]["risk"], "Safe")
+
+    def test_bundle_id_names(self):
+        self.assertEqual(cleaner.bundle_id_of("ABCDE12345.com.foo.app"), "com.foo.app")
+        self.assertEqual(cleaner.bundle_id_of("group.com.foo.share"), "com.foo.share")
+        self.assertEqual(cleaner.bundle_id_of("com.foo.app.savedState"), "com.foo.app")
+        self.assertIsNone(cleaner.bundle_id_of("com.apple.Safari"))
+        self.assertIsNone(cleaner.bundle_id_of("ABCDE12345.groups.com.apple.podcasts"))
+        self.assertIsNone(cleaner.bundle_id_of("Figma"))
+        self.assertIsNone(cleaner.bundle_id_of("com.foo"))
+
+    def test_orphans_are_review_and_owned_folders_are_skipped(self):
+        root = self.tmp_path / "Caches"
+        for n in ("com.gone.app", "com.kept.app.helper", "com.kept", "Slack", "com.apple.x.y"):
+            (root / n).mkdir(parents=True)
+            (root / n / "blob").write_bytes(b"x" * 4096)
+        with patch.object(cleaner, "ORPHAN_ROOTS", [root]), \
+             patch.object(cleaner, "installed_bundle_ids", return_value={"com.kept.app"}), \
+             patch.object(cleaner, "launch_job_ids", return_value=set()):
+            items = cleaner.scan_orphans(min_bytes=0)
+        self.assertEqual([Path(i["path"]).name for i in items], ["com.gone.app"])
+        self.assertEqual(items[0]["risk"], "Review")
+
+    def test_app_owner_ids_include_helpers_and_electron_package_name(self):
+        import plistlib, struct
+        app = self.tmp_path / "Vendor.app"
+        helper = app / "Contents/MacOS/Update Assistant.app"
+        for bundle, bid in ((app, "com.vendor.Client"), (helper, "com.vendor.update.fba")):
+            (bundle / "Contents").mkdir(parents=True)
+            (bundle / "Contents/Info.plist").write_bytes(plistlib.dumps({"CFBundleIdentifier": bid}))
+        pkg = json.dumps({"name": "com.vendor.desktop", "build": {"appId": "com.vendor.pro"}}).encode()
+        header = json.dumps({"files": {"package.json": {"size": len(pkg), "offset": "0"}}}).encode()
+        padded = header + b"\0" * (-len(header) % 4)
+        pickle = struct.pack("<II", len(padded) + 4, len(header)) + padded
+        (app / "Contents/Resources").mkdir()
+        (app / "Contents/Resources/app.asar").write_bytes(struct.pack("<II", 4, len(pickle)) + pickle + pkg)
+        self.assertEqual(cleaner.app_owner_ids(app),
+                         {"com.vendor.client", "com.vendor.update.fba", "com.vendor.desktop", "com.vendor.pro"})
+
+    def test_cli_tool_folders_are_owned_and_recent_orphans_say_so(self):
+        root = self.tmp_path / "HTTPStorages"
+        for n in ("com.firebase.crashlytics.upload-symbols", "com.gone.app"):
+            (root / n).mkdir(parents=True)
+            (root / n / "blob").write_bytes(b"x" * 4096)
+        with patch.object(cleaner, "ORPHAN_ROOTS", [root]), \
+             patch.object(cleaner, "installed_bundle_ids", return_value=set()), \
+             patch.object(cleaner, "launch_job_ids", return_value=set()):
+            items = cleaner.scan_orphans(min_bytes=0)
+            self.assertEqual([Path(i["path"]).name for i in items], ["com.gone.app"])
+            self.assertIn("something may still use it", items[0]["description"])
+            old = time.time() - 10 * 86400
+            for f in (root / "com.gone.app", root / "com.gone.app" / "blob"):
+                os.utime(f, (old, old))
+            self.assertNotIn("still use", cleaner.scan_orphans(min_bytes=0)[0]["description"])
+
+    def test_orphan_folder_is_deletable_but_its_contents_are_not(self):
+        self.assertFalse(is_protected(HOME / "Library/Caches/com.gone.app"))
+        self.assertTrue(is_protected(HOME / "Library/Containers/com.gone.app/Data"))
+        self.assertTrue(is_protected(HOME / "Library/Containers/com.apple.Safari"))
+        self.assertTrue(is_protected(HOME / "Library/Preferences/com.gone.app"))
+
+    def test_running_app_cache_is_review_and_skipped_at_execute(self):
+        cache = self.tmp_path / "Application Support" / "Slack" / "Cache"
+        cache.mkdir(parents=True)
+        (cache / "data_0").write_bytes(b"x" * 4096)
+        target = {"group": "apps", "key": "electron_cache", "path": str(cache.parent.parent / "*" / "Cache"),
+                  "risk": "Safe", "desc": "Electron cache", "app_owned": True}
+        with patch.object(cleaner, "CACHE_TARGETS", [target]), \
+             patch.object(cleaner, "is_protected", return_value=False), \
+             patch.object(cleaner, "app_name_for", return_value="Slack"), \
+             patch.object(cleaner, "app_running", return_value=True):
+            items = cleaner.scan_caches(["apps"])
+            self.assertEqual(items[0]["risk"], "Review")
+            items[0]["id"] = "ITEM-001"
+            bm = BatchManager(work_dir=self.tmp_path)
+            batch = bm.create_batch(items)
+            with patch.object(cleaner, "builds_running", return_value=[]), \
+                 patch.object(cleaner, "apple_state_writers_running", return_value=[]):
+                res = bm.execute_batch(batch["batch_id"], f"确认 {batch['batch_id']}", dry_run=True)
+        self.assertEqual(res["executed_items"][0]["status"], "skipped_app_running")
+
+    def test_xcarchive_is_moderate_and_ipa_safe(self):
+        self.assertEqual(match_rule("SampleApp-1.2.1-4.xcarchive")["risk"], "Moderate")
+        self.assertEqual(match_rule("SampleApp.ipa", is_dir=False)["risk"], "Safe")
+
+    def test_xctest_devices_count_threshold(self):
+        root = self.tmp_path / "XCTestDevices"
+        for n in range(21):
+            (root / f"DEV-{n}").mkdir(parents=True)
+            (root / f"DEV-{n}" / "device.plist").write_bytes(b"x" * 4096)
+        target = dict(next(t for t in cleaner.CACHE_TARGETS if t["key"] == "xctest_devices"), path=str(root))
+        with patch.object(cleaner, "CACHE_TARGETS", [target]), \
+             patch.object(cleaner, "is_protected", return_value=False):
+            self.assertEqual(cleaner.scan_caches(["apple"])[0]["risk"], "Safe")
+            for n in range(5):
+                shutil.rmtree(root / f"DEV-{n}")
+            self.assertEqual(cleaner.scan_caches(["apple"])[0]["risk"], "Review")
+
+    def test_nested_items_are_not_counted_twice(self):
+        mb = 1024 ** 2
+        items = [{"path": "/c/app", "size_bytes": 1930 * mb, "description": "outer"},
+                 {"path": "/c/app/sparkle", "size_bytes": 1930 * mb - 4096, "description": "inner"},
+                 {"path": "/c/big", "size_bytes": 500 * mb, "description": "outer2"},
+                 {"path": "/c/big/Cache", "size_bytes": 100 * mb, "description": "inner2"},
+                 {"path": "/c/big", "size_bytes": 500 * mb, "description": "dup"}]
+        out = {i["path"]: i for i in cleaner.dedupe_nested(items)}
+        self.assertNotIn("/c/app", out)                  # only the inner item remains
+        self.assertEqual(out["/c/big"]["size_bytes"], 400 * mb)
+        self.assertEqual(sum(i["size_bytes"] for i in out.values()), (1930 + 400 + 100) * mb - 4096)
 
 if __name__ == "__main__":
     unittest.main()
