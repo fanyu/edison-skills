@@ -16,7 +16,8 @@
   <a href="#performance">Performance</a> ·
   <a href="#safety-architecture">Safety Model</a> ·
   <a href="#what-it-scans">Coverage</a> ·
-  <a href="#quick-start">Quick Start</a> ·
+  <a href="#install">Install</a> ·
+  <a href="#how-to-use">How to Use</a> ·
   <a href="#sample-output">Sample Output</a> ·
   <a href="#testing">Testing</a>
 </p>
@@ -123,56 +124,83 @@ On macOS, `scripts/cleaner.py` auto-compiles an embedded zero-dependency C engin
 
 ## Install
 
-### As an AI Agent Skill (Claude Code, Codex, T3 Code, etc.)
+### Option 1: Copy & Paste to Your AI Agent (Fastest)
+
+Click the copy button on either prompt below and paste it directly into **Claude Code, Codex, T3 Code, Cursor, or any coding agent**:
+
+**English:**
+```text
+Please install the dev-cache-cleaner skill from https://github.com/fanyu/edison-skills (subdirectory `dev-cache-cleaner`) into my agent skills directory (~/.agents/skills/dev-cache-cleaner, and also ~/.claude/skills/dev-cache-cleaner if ~/.claude exists). Run its unit tests to verify the install, then run `disk` to show my current free space and Time Machine snapshots. Do not delete any files.
+```
+
+**中文：**
+```text
+请帮我从 https://github.com/fanyu/edison-skills 安装 `dev-cache-cleaner` skill 到我的技能目录（~/.agents/skills/dev-cache-cleaner；如果存在 ~/.claude 目录也同步一份到 ~/.claude/skills/dev-cache-cleaner）。安装后跑一下自带单元测试验证可用，然后执行 `disk` 看看我当前的磁盘可用空间和 Time Machine 本地快照。不要删除任何文件。
+```
+
+### Option 2: Install Manually via Terminal
 
 ```bash
 git clone https://github.com/fanyu/edison-skills.git
+mkdir -p ~/.agents/skills
 cp -R edison-skills/dev-cache-cleaner ~/.agents/skills/
-# or for Claude Code:
-cp -R edison-skills/dev-cache-cleaner ~/.claude/skills/
-```
-
-Then ask your agent in plain language:
-- *"Audit AI tool caches and logs on my Mac (read-only), sort by folder size, and list which project configs and memories are protected."*
-- *"Scan my Mac for safe build and cache space to reclaim, and check Time Machine snapshots."*
-
-### As a Standalone CLI
-
-Zero installation or virtualenv needed — Python 3.9+ stdlib only:
-
-```bash
-python3 scripts/cleaner.py disk
-python3 scripts/cleaner.py scan --caches ai,ai-heavy --read-only
+# Optional: also install for Claude Code
+# mkdir -p ~/.claude/skills && cp -R edison-skills/dev-cache-cleaner ~/.claude/skills/
 ```
 
 ---
 
-## Quick Start
+## How to Use
+
+### Way 1: Just Ask Your Agent (Recommended)
+
+Once installed, trigger it with natural language — copy any prompt below:
+
+```text
+# 1. Read-only AI cache & memory audit (writes 0 files)
+Use dev-cache-cleaner in --read-only mode to audit AI tool caches and logs on my Mac, sorted by size descending, and list all protected project configs and memories that are kept. Do not delete anything.
+```
+
+```text
+# 2. Full-Mac safe cleanup
+Use dev-cache-cleaner to check disk/snapshots and scan my Mac (Xcode, apps, AI caches, orphans). Show the top items and clean Safe items after I confirm.
+```
+
+```text
+# 中文示例：只读排查 AI 缓存与日志
+用 dev-cache-cleaner 的只读模式（--read-only）排查我电脑上的 AI 工具缓存与日志，按体积从大到小列出完整绝对路径，并标注哪些项目配置和 memory 被强制保留了。仅做扫描，不要删除任何文件。
+```
+
+### Way 2: Standalone CLI (No Agent Needed)
+
+No installation or virtualenv required — Python 3.9+ stdlib only:
 
 ```bash
-# 0. Check real free space, Trash, Docker/OrbStack VM disk, and Time Machine local snapshots
-python3 scripts/cleaner.py disk
+CLEANER="python3 ~/.agents/skills/dev-cache-cleaner/scripts/cleaner.py"
 
-# 1a. Strict zero-write investigation (0 bytes written to disk; includes Protected AI Memory table)
-python3 scripts/cleaner.py scan --caches ai,ai-heavy --read-only
+# 0. Check real free space, Trash, Docker/OrbStack VM disk, and Time Machine local snapshots
+$CLEANER disk
+
+# 1a. Strict zero-write AI investigation (0 bytes written; includes Protected AI Memory table)
+$CLEANER scan --caches ai,ai-heavy --read-only
 
 # 1b. Full developer Mac scan (saves JSON to ~/.cache/dev-cache-cleaner/scan-data.json)
-python3 scripts/cleaner.py scan --preset all --caches apple,apps,ai,ai-heavy --orphans --min-mb 50 --top 25
+$CLEANER scan --preset all --caches apple,apps,ai,ai-heavy --orphans --min-mb 50 --top 25
 
 # 2. Prepare a content-signed batch (Safe items, or filter by category)
-python3 scripts/cleaner.py prepare --ids safe
-python3 scripts/cleaner.py prepare --ids safe --exclude-category xcode_derived_data
-python3 scripts/cleaner.py prepare --category t3_rotated_logs codex_tmp codex_cache
+$CLEANER prepare --ids safe
+$CLEANER prepare --ids safe --exclude-category xcode_derived_data
+$CLEANER prepare --category t3_rotated_logs codex_tmp codex_cache
 
 # 3. Preview (dry-run), then execute with the exact token printed above
-python3 scripts/cleaner.py execute --batch BATCH-XXXXXXXX --confirm "confirm BATCH-XXXXXXXX" --dry-run
-python3 scripts/cleaner.py execute --batch BATCH-XXXXXXXX --confirm "confirm BATCH-XXXXXXXX"
+$CLEANER execute --batch BATCH-XXXXXXXX --confirm "confirm BATCH-XXXXXXXX" --dry-run
+$CLEANER execute --batch BATCH-XXXXXXXX --confirm "confirm BATCH-XXXXXXXX"
 
 # Optional: permanently delete Safe-only items immediately (refuses Moderate/Review)
-python3 scripts/cleaner.py execute --batch BATCH-XXXXXXXX --confirm "confirm BATCH-XXXXXXXX" --permanent
+$CLEANER execute --batch BATCH-XXXXXXXX --confirm "confirm BATCH-XXXXXXXX" --permanent
 
 # Print every supported cache group and target path
-python3 scripts/cleaner.py scan --list-caches
+$CLEANER scan --list-caches
 ```
 
 ### CLI Flag Reference

@@ -1,90 +1,104 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 410" width="1100" height="410" role="img" aria-label="dev-cache-cleaner performance benchmark chart">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1100 430" width="1100" height="430" role="img" aria-label="dev-cache-cleaner Apple-style performance benchmark chart">
   <defs>
-    <linearGradient id="cbg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#0f172a"/>
-      <stop offset="100%" stop-color="#111827"/>
+    <linearGradient id="appleBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff"/>
+      <stop offset="100%" stop-color="#f5f5f7"/>
     </linearGradient>
-    <linearGradient id="barFast" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#38bdf8"/>
-      <stop offset="100%" stop-color="#34d399"/>
+    <linearGradient id="appleBar" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0071e3"/>
+      <stop offset="100%" stop-color="#34c759"/>
     </linearGradient>
-    <linearGradient id="barSlow" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#475569"/>
-      <stop offset="100%" stop-color="#64748b"/>
+    <linearGradient id="appleBlueOnly" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0071e3"/>
+      <stop offset="100%" stop-color="#2997ff"/>
     </linearGradient>
+    <filter id="softElev" x="-4%" y="-8%" width="108%" height="124%">
+      <feDropShadow dx="0" dy="4" stdDeviation="8" flood-color="#0f172a" flood-opacity="0.04"/>
+    </filter>
   </defs>
 
-  <rect width="1100" height="410" rx="16" fill="url(#cbg)"/>
-  <rect x="1" y="1" width="1098" height="408" rx="15" fill="none" stroke="#334155" stroke-width="1.2"/>
+  <rect width="1100" height="430" rx="22" fill="url(#appleBg)"/>
+  <rect x="0.75" y="0.75" width="1098.5" height="428.5" rx="21.25" fill="none" stroke="#d2d2d7" stroke-width="1.5"/>
 
   <!-- Header -->
-  <text x="36" y="40" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', sans-serif" font-size="21" font-weight="800" fill="#f8fafc">Measured Performance — 12-Core Apple Silicon (~100 GB / ~64k Dirs)</text>
-  <text x="36" y="64" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="12.5" fill="#94a3b8">Lower is better · Pure Python (du / lsof / glob) vs Native C Engine (getattrlistbulk work-stealing + parallel libproc)</text>
+  <text x="40" y="46" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', sans-serif" font-size="24" font-weight="700" fill="#1d1d1f" letter-spacing="-0.5">Measured Performance on Apple Silicon</text>
+  <text x="40" y="70" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="13" fill="#6e6e73">12-core M-series Mac · ~100 GB / ~64,000 directories · Lower is faster</text>
 
-  <!-- Legend -->
-  <g transform="translate(806, 26)" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="12" fill="#cbd5e1">
-    <rect x="0" y="0" width="14" height="10" rx="3" fill="url(#barSlow)"/>
-    <text x="20" y="9">Before (Python)</text>
-    <rect x="132" y="0" width="14" height="10" rx="3" fill="url(#barFast)"/>
-    <text x="152" y="9">After (C Engine)</text>
+  <!-- Legend pill -->
+  <g transform="translate(766, 28)">
+    <rect width="294" height="32" rx="16" fill="#ffffff" stroke="#e5e5ea"/>
+    <rect x="16" y="11" width="14" height="10" rx="4" fill="#d2d2d7"/>
+    <text x="37" y="20" font-family="-apple-system, sans-serif" font-size="12" font-weight="500" fill="#6e6e73">Before (Python)</text>
+    <rect x="150" y="11" width="14" height="10" rx="4" fill="url(#appleBar)"/>
+    <text x="171" y="20" font-family="-apple-system, sans-serif" font-size="12" font-weight="600" fill="#1d1d1f">Native C Engine</text>
   </g>
 
-  <!-- Row 1: Full-Mac cold scan -->
-  <g transform="translate(36, 94)" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif">
-    <text x="0" y="16" font-size="13.5" font-weight="700" fill="#e2e8f0">Full-Mac Cold Scan</text>
-    <text x="0" y="33" font-size="11.5" fill="#64748b">apple, apps, orphans, DEV_ROOT</text>
-    <rect x="260" y="2" width="540" height="16" rx="5" fill="url(#barSlow)"/>
-    <text x="812" y="15" font-size="12" fill="#94a3b8" font-family="'SF Mono', Menlo, monospace">22.21 s</text>
-    <rect x="260" y="23" width="34" height="16" rx="5" fill="url(#barFast)"/>
-    <text x="304" y="36" font-size="12.5" font-weight="700" fill="#34d399" font-family="'SF Mono', Menlo, monospace">1.41 s</text>
-    <rect x="944" y="7" width="84" height="24" rx="12" fill="#064e3b" stroke="#34d399" stroke-opacity="0.5"/>
-    <text x="986" y="23" text-anchor="middle" font-size="12" font-weight="700" fill="#34d399">15.8× faster</text>
+  <!-- Chart Panel -->
+  <rect x="40" y="92" width="1020" height="240" rx="16" fill="#ffffff" stroke="#e5e5ea" filter="url(#softElev)"/>
+
+  <!-- Row 1 -->
+  <g transform="translate(64, 112)">
+    <text x="0" y="15" font-family="-apple-system, sans-serif" font-size="14" font-weight="600" fill="#1d1d1f">Full-Mac Cold Scan</text>
+    <text x="0" y="33" font-family="-apple-system, sans-serif" font-size="11.5" fill="#86868b">apple, apps, orphans, DEV_ROOT</text>
+    <rect x="248" y="1" width="510" height="16" rx="8" fill="#e5e5ea"/>
+    <text x="770" y="14" font-family="'SF Mono', Menlo, monospace" font-size="12" fill="#6e6e73">22.21 s</text>
+    <rect x="248" y="23" width="32" height="16" rx="8" fill="url(#appleBar)"/>
+    <text x="290" y="36" font-family="'SF Mono', Menlo, monospace" font-size="12.5" font-weight="700" fill="#0071e3">1.41 s</text>
+    <rect x="866" y="7" width="106" height="26" rx="13" fill="#e8f3ff"/>
+    <text x="919" y="24" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="12" font-weight="700" fill="#0066cc">15.8× faster</text>
+  </g>
+  <line x1="64" y1="162" x2="1036" y2="162" stroke="#f2f2f7"/>
+
+  <!-- Row 2 -->
+  <g transform="translate(64, 172)">
+    <text x="0" y="15" font-family="-apple-system, sans-serif" font-size="14" font-weight="600" fill="#1d1d1f">Workspace Scan</text>
+    <text x="0" y="33" font-family="-apple-system, sans-serif" font-size="11.5" fill="#86868b">~/Developer (C scan_tree)</text>
+    <rect x="248" y="1" width="420" height="16" rx="8" fill="#e5e5ea"/>
+    <text x="680" y="14" font-family="'SF Mono', Menlo, monospace" font-size="12" fill="#6e6e73">5.79 s</text>
+    <rect x="248" y="23" width="31" height="16" rx="8" fill="url(#appleBar)"/>
+    <text x="289" y="36" font-family="'SF Mono', Menlo, monospace" font-size="12.5" font-weight="700" fill="#0071e3">0.43 s</text>
+    <rect x="866" y="7" width="106" height="26" rx="13" fill="#e8f3ff"/>
+    <text x="919" y="24" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="12" font-weight="700" fill="#0066cc">13.5× faster</text>
+  </g>
+  <line x1="64" y1="222" x2="1036" y2="222" stroke="#f2f2f7"/>
+
+  <!-- Row 3 -->
+  <g transform="translate(64, 232)">
+    <text x="0" y="15" font-family="-apple-system, sans-serif" font-size="14" font-weight="600" fill="#1d1d1f">27 GB Shared CAS Sizing</text>
+    <text x="0" y="33" font-family="-apple-system, sans-serif" font-size="11.5" fill="#86868b">CompilationCache.noindex</text>
+    <rect x="248" y="1" width="350" height="16" rx="8" fill="#e5e5ea"/>
+    <text x="610" y="14" font-family="'SF Mono', Menlo, monospace" font-size="12" fill="#6e6e73">1,371 ms</text>
+    <rect x="248" y="23" width="22" height="16" rx="8" fill="url(#appleBar)"/>
+    <text x="280" y="36" font-family="'SF Mono', Menlo, monospace" font-size="12.5" font-weight="700" fill="#0071e3">86.3 ms</text>
+    <rect x="866" y="7" width="106" height="26" rx="13" fill="#e8f3ff"/>
+    <text x="919" y="24" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="12" font-weight="700" fill="#0066cc">15.9× faster</text>
+  </g>
+  <line x1="64" y1="282" x2="1036" y2="282" stroke="#f2f2f7"/>
+
+  <!-- Row 4 -->
+  <g transform="translate(64, 290)">
+    <text x="0" y="15" font-family="-apple-system, sans-serif" font-size="14" font-weight="600" fill="#1d1d1f">Open-Handle Check (11 paths)</text>
+    <text x="0" y="33" font-family="-apple-system, sans-serif" font-size="11.5" fill="#86868b">lsof vs 8-thread libproc</text>
+    <rect x="248" y="1" width="510" height="16" rx="8" fill="#e5e5ea"/>
+    <text x="770" y="14" font-family="'SF Mono', Menlo, monospace" font-size="12" fill="#6e6e73">~12,280 ms</text>
+    <rect x="248" y="23" width="10" height="16" rx="5" fill="url(#appleBlueOnly)"/>
+    <text x="268" y="36" font-family="'SF Mono', Menlo, monospace" font-size="12.5" font-weight="700" fill="#1d7a36">10.1 ms</text>
+    <rect x="854" y="7" width="118" height="26" rx="13" fill="#e6f7ec"/>
+    <text x="913" y="24" text-anchor="middle" font-family="-apple-system, sans-serif" font-size="12" font-weight="700" fill="#1d7a36">~1,200× faster</text>
   </g>
 
-  <!-- Row 2: Workspace scan -->
-  <g transform="translate(36, 152)" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif">
-    <text x="0" y="16" font-size="13.5" font-weight="700" fill="#e2e8f0">Workspace Scan</text>
-    <text x="0" y="33" font-size="11.5" fill="#64748b">~/Developer (C scan_tree + size_batch)</text>
-    <rect x="260" y="2" width="440" height="16" rx="5" fill="url(#barSlow)"/>
-    <text x="712" y="15" font-size="12" fill="#94a3b8" font-family="'SF Mono', Menlo, monospace">5.79 s</text>
-    <rect x="260" y="23" width="33" height="16" rx="5" fill="url(#barFast)"/>
-    <text x="303" y="36" font-size="12.5" font-weight="700" fill="#34d399" font-family="'SF Mono', Menlo, monospace">0.43 s</text>
-    <rect x="944" y="7" width="84" height="24" rx="12" fill="#064e3b" stroke="#34d399" stroke-opacity="0.5"/>
-    <text x="986" y="23" text-anchor="middle" font-size="12" font-weight="700" fill="#34d399">13.5× faster</text>
-  </g>
+  <!-- Apple Storage-style Hardware Ceiling Bar -->
+  <g transform="translate(40, 348)">
+    <rect width="1020" height="60" rx="14" fill="#ffffff" stroke="#e5e5ea" filter="url(#softElev)"/>
+    <text x="22" y="24" font-family="-apple-system, sans-serif" font-size="13" font-weight="600" fill="#1d1d1f">APFS Kernel Ceiling (Full-Mac Cold Scan: real 1.46s · user 0.26s · sys 7.45s)</text>
+    <circle cx="710" cy="20" r="4.5" fill="#0071e3"/>
+    <text x="720" y="24" font-family="-apple-system, sans-serif" font-size="12" font-weight="600" fill="#424245">96.6% XNU / APFS Kernel</text>
+    <circle cx="894" cy="20" r="4.5" fill="#ff9500"/>
+    <text x="904" y="24" font-family="-apple-system, sans-serif" font-size="12" font-weight="600" fill="#424245">3.4% Userspace</text>
 
-  <!-- Row 3: 27 GB Shared CAS -->
-  <g transform="translate(36, 210)" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif">
-    <text x="0" y="16" font-size="13.5" font-weight="700" fill="#e2e8f0">27 GB Shared CAS Sizing</text>
-    <text x="0" y="33" font-size="11.5" fill="#64748b">CompilationCache.noindex (sparse)</text>
-    <rect x="260" y="2" width="380" height="16" rx="5" fill="url(#barSlow)"/>
-    <text x="652" y="15" font-size="12" fill="#94a3b8" font-family="'SF Mono', Menlo, monospace">1,371 ms</text>
-    <rect x="260" y="23" width="24" height="16" rx="5" fill="url(#barFast)"/>
-    <text x="294" y="36" font-size="12.5" font-weight="700" fill="#34d399" font-family="'SF Mono', Menlo, monospace">86.3 ms</text>
-    <rect x="944" y="7" width="84" height="24" rx="12" fill="#064e3b" stroke="#34d399" stroke-opacity="0.5"/>
-    <text x="986" y="23" text-anchor="middle" font-size="12" font-weight="700" fill="#34d399">15.9× faster</text>
-  </g>
-
-  <!-- Row 4: Open-handle & Bundle ID micro-bottlenecks -->
-  <g transform="translate(36, 268)" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif">
-    <text x="0" y="16" font-size="13.5" font-weight="700" fill="#e2e8f0">Open-Handle Check (11 paths)</text>
-    <text x="0" y="33" font-size="11.5" fill="#64748b">lsof vs 8-thread single-pass libproc</text>
-    <rect x="260" y="2" width="540" height="16" rx="5" fill="url(#barSlow)"/>
-    <text x="812" y="15" font-size="12" fill="#94a3b8" font-family="'SF Mono', Menlo, monospace">~12,280 ms</text>
-    <rect x="260" y="23" width="8" height="16" rx="4" fill="url(#barFast)"/>
-    <text x="278" y="36" font-size="12.5" font-weight="700" fill="#38bdf8" font-family="'SF Mono', Menlo, monospace">10.1 ms</text>
-    <rect x="932" y="7" width="96" height="24" rx="12" fill="#0c2d48" stroke="#38bdf8" stroke-opacity="0.6"/>
-    <text x="980" y="23" text-anchor="middle" font-size="12" font-weight="700" fill="#7dd3fc">~1,200× faster</text>
-  </g>
-
-  <!-- Hardware ceiling footer bar -->
-  <g transform="translate(36, 336)">
-    <rect x="0" y="0" width="1028" height="52" rx="10" fill="#131d31" stroke="#334155"/>
-    <text x="18" y="21" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif" font-size="12.5" font-weight="700" fill="#e2e8f0">APFS Hardware Ceiling Breakdown (End-to-End Full Scan: real 1.46s · user 0.26s · sys 7.45s)</text>
-    <!-- Stacked bar -->
-    <rect x="18" y="31" width="958" height="10" rx="5" fill="#38bdf8"/>
-    <rect x="943" y="31" width="33" height="10" rx="5" fill="#f59e0b"/>
-    <text x="720" y="21" font-family="'SF Mono', Menlo, monospace" font-size="11.5" fill="#7dd3fc">96.6% XNU/APFS Kernel</text>
-    <text x="898" y="21" font-family="'SF Mono', Menlo, monospace" font-size="11.5" fill="#fbbf24">3.4% User</text>
+    <!-- Segmented macOS Storage Bar -->
+    <rect x="22" y="36" width="976" height="12" rx="6" fill="#e5e5ea"/>
+    <rect x="22" y="36" width="942" height="12" rx="6" fill="url(#appleBlueOnly)"/>
+    <rect x="965" y="36" width="33" height="12" rx="6" fill="#ff9500"/>
   </g>
 </svg>
